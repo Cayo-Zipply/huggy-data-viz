@@ -15,13 +15,15 @@ import { TrainingCard } from '@/components/se/TrainingCard';
 import { TrainingViewer } from '@/components/se/TrainingViewer';
 import { TrainingAdmin } from '@/components/se/TrainingAdmin';
 import { FundamentosTab } from '@/components/se/FundamentosTab';
+import { CursosTab } from '@/components/se/CursosTab';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 
 export default function Treinamento() {
   const { isAdmin, user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const tab = params.get('aba') === 'artigos' ? 'artigos' : 'videos';
-  const setTab = (v: string) => setParams(prev => { const next = new URLSearchParams(prev); if (v === 'artigos') next.set('aba', 'artigos'); else next.delete('aba'); return next; });
+  const aba = params.get('aba');
+  const tab = aba === 'artigos' || aba === 'cursos' ? aba : 'videos';
+  const setTab = (v: string) => setParams(prev => { const next = new URLSearchParams(prev); if (v === 'artigos' || v === 'cursos') next.set('aba', v); else next.delete('aba'); return next; });
   const [closer, setCloser] = useState('');
   const [opened, setOpened] = useState<TrainingPlayable | null>(null);
   const [managing, setManaging] = useState(false);
@@ -82,10 +84,10 @@ export default function Treinamento() {
       </div>}
     </header>
     <Tabs value={tab} onValueChange={setTab}>
-      <TabsList><TabsTrigger value="videos">Vídeos</TabsTrigger><TabsTrigger value="artigos">Artigos e provas</TabsTrigger></TabsList>
+      <TabsList><TabsTrigger value="videos">Vídeos</TabsTrigger><TabsTrigger value="artigos">Artigos e provas</TabsTrigger><TabsTrigger value="cursos">Cursos</TabsTrigger></TabsList>
     </Tabs>
 
-    {tab === 'artigos' ? <FundamentosTab /> : loading ? <div className="space-y-8" aria-busy="true">{[0, 1].map(r => <div key={r} className="space-y-3">
+    {tab === 'artigos' ? <FundamentosTab /> : tab === 'cursos' ? <CursosTab /> : loading ? <div className="space-y-8" aria-busy="true">{[0, 1].map(r => <div key={r} className="space-y-3">
       <div className="h-6 w-48 animate-pulse rounded bg-muted" />
       <div className="flex gap-4 overflow-hidden">{[0, 1, 2, 3].map(i => <div key={i} className="aspect-video w-72 shrink-0 animate-pulse rounded-xl bg-muted" />)}</div>
     </div>)}</div>
