@@ -1,12 +1,13 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { Filter, X, CalendarIcon, ChevronDown } from "lucide-react";
+import { X, CalendarIcon, ChevronDown, Search } from "lucide-react";
 import { format, startOfMonth, endOfMonth, subMonths, startOfDay, endOfDay } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import type { PipelineCard, PipelineTask, LeadStatus, Stage } from "./types";
 import { STAGE_ORDER, STAGE_CONFIG, formatBRL, daysDiff } from "./types";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
+import { Checkbox } from "@/components/ui/checkbox";
 import { sameOwner } from "@/lib/ownerNormalization";
 
 export interface FilterState {
@@ -22,6 +23,22 @@ export interface FilterState {
   apenasFimDeSemana: boolean;
   tipoDocumento: "todos" | "cpf" | "cnpj" | "nenhum";
   reuniaoRealizadaMonth: string; // "YYYY-MM" — filtra por data_reuniao_realizada no mês
+  /** Seleção múltipla de status; vazio = usa `status` (compatível com filtros salvos antigos). */
+  statusList?: LeadStatus[];
+  /** Seleção múltipla de documento; vazio = usa `tipoDocumento`. */
+  tiposDocumento?: TipoDocumentoFiltro[];
+}
+
+export type TipoDocumentoFiltro = "cpf" | "cnpj" | "nenhum";
+
+export function selectedStatuses(f: FilterState): LeadStatus[] {
+  if (f.statusList?.length) return f.statusList;
+  return f.status !== "todos" ? [f.status] : [];
+}
+
+export function selectedDocumentos(f: FilterState): TipoDocumentoFiltro[] {
+  if (f.tiposDocumento?.length) return f.tiposDocumento;
+  return f.tipoDocumento !== "todos" ? [f.tipoDocumento] : [];
 }
 
 export const defaultFilters: FilterState = (() => {
@@ -83,6 +100,8 @@ function getCardReferenceDate(card: PipelineCard): string | null {
 }
 
 export function applyFilters(cards: PipelineCard[], f: FilterState): PipelineCard[] {
+  const statuses = selectedStatuses(f);
+  const documentos = selectedDocumentos(f);
   return cards.filter(c => {
     // Filtro "Reuniões realizadas no mês" — quando ativo, ignora outras datas
     if (f.reuniaoRealizadaMonth) {
@@ -102,13 +121,11 @@ export function applyFilters(cards: PipelineCard[], f: FilterState): PipelineCar
     if (f.stageChangedFrom && c.stage_changed_at < f.stageChangedFrom) return false;
     if (f.stageChangedTo && c.stage_changed_at > f.stageChangedTo + "T23:59:59") return false;
     if (f.closers.length > 0 && !f.closers.some(fc => sameOwner(c.owner, fc))) return false;
-    if (f.status !== "todos" && c.lead_status !== f.status) return false;
+    if (statuses.length > 0 && !statuses.includes(c.lead_status)) return false;
     if (f.stages.length > 0 && !f.stages.includes(c.stage)) return false;
     if (f.staleDays != null && daysDiff(c.stage_changed_at) < f.staleDays) return false;
     if (f.apenasFimDeSemana && !c.fim_de_semana) return false;
-    if (f.tipoDocumento === "cpf" && c.tipo_documento !== "cpf") return false;
-    if (f.tipoDocumento === "cnpj" && c.tipo_documento !== "cnpj") return false;
-    if (f.tipoDocumento === "nenhum" && c.tipo_documento) return false;
+    if (documentos.length > 0 && !documentos.some(d => (d === "nenhum" ? !c.tipo_documento : c.tipo_documento === d))) return false;
     return true;
   });
 }
@@ -168,14 +185,124 @@ interface Props {
   closerOptions?: string[];
 }
 
+interface Option { value: string; label: string }
+
+const STATUS_OPTIONS: Option[] = [
+  { value: "aberto", label: "Abertos" },
+  { value: "ganho", label: "Ganhos" },
+  { value: "perdido", label: "Perdidos" },
+];
+const DOCUMENTO_OPTIONS: Option[] = [
+  { value: "cnpj", label: "CNPJ" },
+  { value: "cpf", label: "CPF" },
+  { value: "nenhum", label: "Sem doc" },
+];
+const ORIGEM_OPTIONS: Option[] = [{ value: "fds", label: "Fim de semana (FDS)" }];
+const STAGE_OPTIONS: Option[] = STAGE_ORDER.map(s => ({ value: s, label: STAGE_CONFIG[s].label }));
+
+function optionLabel(options: Option[], value: string) {
+  return options.find(o => o.value === value)?.label ?? value;
+}
+
+function monthLabel(ym: string) {
+  return format(new Date(`${ym}-01T12:00:00`), "MMM/yyyy", { locale: ptBR }).replace(".", "");
+}
+
+function FilterButton({ label, summary, children, contentClassName }: { label: string; summary?: string | null; children: ReactNode; contentClassName?: string }) {
+  const active = !!summary;
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          className={cn(
+            "inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-sm font-semibold transition-colors",
+            active ? "border-primary/50 bg-primary/10 text-primary" : "border-border text-foreground hover:bg-muted/60",
+          )}
+        >
+          <span className="truncate">{active ? summary : label}</span>
+          <ChevronDown size={14} className="shrink-0 opacity-70" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent align="start" sideOffset={6} className={cn("w-64 p-0", contentClassName)}>
+        {children}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+function MultiFilter({ label, options, selected, onChange }: { label: string; options: Option[]; selected: string[]; onChange: (next: string[]) => void }) {
+  const [query, setQuery] = useState("");
+  const showSearch = options.length > 6;
+  const q = query.trim().toLowerCase();
+  const shown = q ? options.filter(o => o.label.toLowerCase().includes(q)) : options;
+  const summary = selected.length === 0 ? null
+    : selected.length === 1 ? `${label} · ${optionLabel(options, selected[0])}`
+    : `${label} · ${selected.length}`;
+  const toggle = (value: string) => onChange(selected.includes(value) ? selected.filter(v => v !== value) : [...selected, value]);
+
+  return (
+    <FilterButton label={label} summary={summary}>
+      {showSearch && (
+        <div className="flex items-center gap-2 border-b border-border px-3 py-2">
+          <Search size={14} className="shrink-0 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={e => setQuery(e.target.value)}
+            placeholder="Buscar..."
+            aria-label={`Buscar em ${label}`}
+            className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+          />
+        </div>
+      )}
+      <div className="max-h-64 overflow-y-auto p-1">
+        {shown.length === 0 && <p className="px-3 py-2 text-xs text-muted-foreground">Nenhuma opção encontrada.</p>}
+        {shown.map(o => (
+          <label key={o.value} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-foreground hover:bg-muted/60">
+            <Checkbox checked={selected.includes(o.value)} onCheckedChange={() => toggle(o.value)} />
+            <span className="truncate">{o.label}</span>
+          </label>
+        ))}
+      </div>
+      <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs">
+        <button type="button" className="font-medium text-primary hover:underline" onClick={() => onChange(options.map(o => o.value))}>Selecionar todos</button>
+        <button type="button" className="text-muted-foreground hover:text-foreground disabled:opacity-40" disabled={selected.length === 0} onClick={() => onChange([])}>Limpar</button>
+      </div>
+    </FilterButton>
+  );
+}
+
 export function PipelineFiltersBar({ filters, onChange, closerOptions = [] }: Props) {
-  const [open, setOpen] = useState(false);
   const [presetOpen, setPresetOpen] = useState(false);
+  const [customDate, setCustomDate] = useState(false);
   const [calFromOpen, setCalFromOpen] = useState(false);
   const [calToOpen, setCalToOpen] = useState(false);
 
-  const hasF = filters.dateFrom || filters.dateTo || filters.closers.length || filters.status !== "todos" || filters.stages.length || filters.staleDays != null || filters.slaFilter !== "todos" || filters.apenasFimDeSemana || filters.tipoDocumento !== "todos" || filters.reuniaoRealizadaMonth;
   const currentPreset = detectPreset(filters);
+  const statuses = selectedStatuses(filters);
+  const documentos = selectedDocumentos(filters);
+  const closerOpts: Option[] = closerOptions.map(c => ({ value: c, label: c }));
+
+  const setStatuses = (next: string[]) => onChange({
+    ...filters,
+    statusList: next as LeadStatus[],
+    status: next.length === 1 ? (next[0] as LeadStatus) : "todos",
+  });
+  const setDocumentos = (next: string[]) => onChange({
+    ...filters,
+    tiposDocumento: next as TipoDocumentoFiltro[],
+    tipoDocumento: next.length === 1 ? (next[0] as TipoDocumentoFiltro) : "todos",
+  });
+
+  const chips: { key: string; label: string; remove: () => void }[] = [
+    ...filters.closers.map(c => ({ key: `closer-${c}`, label: c, remove: () => onChange({ ...filters, closers: filters.closers.filter(x => x !== c) }) })),
+    ...filters.stages.map(s => ({ key: `stage-${s}`, label: optionLabel(STAGE_OPTIONS, s), remove: () => onChange({ ...filters, stages: filters.stages.filter(x => x !== s) }) })),
+    ...statuses.map(s => ({ key: `status-${s}`, label: optionLabel(STATUS_OPTIONS, s), remove: () => setStatuses(statuses.filter(x => x !== s)) })),
+    ...documentos.map(d => ({ key: `doc-${d}`, label: optionLabel(DOCUMENTO_OPTIONS, d), remove: () => setDocumentos(documentos.filter(x => x !== d)) })),
+    ...(filters.apenasFimDeSemana ? [{ key: "fds", label: "FDS", remove: () => onChange({ ...filters, apenasFimDeSemana: false }) }] : []),
+    ...(filters.reuniaoRealizadaMonth ? [{ key: "reuniao", label: `Reunião realizada · ${monthLabel(filters.reuniaoRealizadaMonth)}`, remove: () => onChange({ ...filters, reuniaoRealizadaMonth: "" }) }] : []),
+    ...(filters.staleDays != null ? [{ key: "parados", label: `Parados · +${filters.staleDays} dias`, remove: () => onChange({ ...filters, staleDays: null }) }] : []),
+  ];
 
   const applyPreset = (preset: DatePreset) => {
     const now = new Date();
@@ -199,12 +326,13 @@ export function PipelineFiltersBar({ filters, onChange, closerOptions = [] }: Pr
         dateTo = "";
         break;
       case "personalizado":
-        // keep current, just open filters
-        setOpen(true);
+        // mantém as datas atuais e só mostra os seletores De/Até
+        setCustomDate(true);
         setPresetOpen(false);
         return;
     }
 
+    setCustomDate(false);
     onChange({ ...filters, dateFrom, dateTo });
     setPresetOpen(false);
   };
@@ -231,15 +359,62 @@ export function PipelineFiltersBar({ filters, onChange, closerOptions = [] }: Pr
 
   return (
     <div className="space-y-2">
-      <div className="flex gap-2 flex-wrap items-center">
-        {/* Item 7: filtros clean — apenas data visível; resto fica no popover de Filtros */}
-        <div className="flex-1" />
+      <div className="flex flex-wrap items-center gap-2">
+        <MultiFilter label="Closer" options={closerOpts} selected={filters.closers} onChange={closers => onChange({ ...filters, closers })} />
+        <MultiFilter label="Etapas" options={STAGE_OPTIONS} selected={filters.stages} onChange={stages => onChange({ ...filters, stages })} />
+        <MultiFilter label="Status" options={STATUS_OPTIONS} selected={statuses} onChange={setStatuses} />
+        <MultiFilter label="Documento" options={DOCUMENTO_OPTIONS} selected={documentos} onChange={setDocumentos} />
+        <MultiFilter
+          label="Origem do lead"
+          options={ORIGEM_OPTIONS}
+          selected={filters.apenasFimDeSemana ? ["fds"] : []}
+          onChange={next => onChange({ ...filters, apenasFimDeSemana: next.includes("fds") })}
+        />
 
+        <FilterButton
+          label="Reunião realizada"
+          summary={filters.reuniaoRealizadaMonth ? `Reunião realizada · ${monthLabel(filters.reuniaoRealizadaMonth)}` : null}
+          contentClassName="w-auto p-3"
+        >
+          <div className="flex items-center gap-2">
+            <label className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2 py-1.5 text-sm text-foreground">
+              <CalendarIcon size={14} className="text-muted-foreground" />
+              <input
+                type="month"
+                aria-label="Mês da reunião realizada"
+                value={filters.reuniaoRealizadaMonth}
+                onChange={e => onChange({ ...filters, reuniaoRealizadaMonth: e.target.value })}
+                className="bg-transparent text-sm outline-none [&::-webkit-calendar-picker-indicator]:dark:invert"
+              />
+            </label>
+            <button type="button" className="text-xs text-muted-foreground hover:text-foreground disabled:opacity-40" disabled={!filters.reuniaoRealizadaMonth}
+              onClick={() => onChange({ ...filters, reuniaoRealizadaMonth: "" })}>Limpar</button>
+          </div>
+        </FilterButton>
 
+        <FilterButton
+          label="Parados há mais de"
+          summary={filters.staleDays != null ? `Parados · +${filters.staleDays} dias` : null}
+          contentClassName="w-auto p-3"
+        >
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              min={0}
+              aria-label="Parados há mais de (dias)"
+              value={filters.staleDays ?? ""}
+              onChange={e => onChange({ ...filters, staleDays: e.target.value ? Number(e.target.value) : null })}
+              placeholder="Ex: 7"
+              className="w-20 rounded border border-border bg-muted/50 px-2 py-1.5 text-sm text-foreground"
+            />
+            <span className="text-sm text-muted-foreground">dias</span>
+            <button type="button" className="ml-2 text-xs text-muted-foreground hover:text-foreground disabled:opacity-40" disabled={filters.staleDays == null}
+              onClick={() => onChange({ ...filters, staleDays: null })}>Limpar</button>
+          </div>
+        </FilterButton>
 
-
-        {/* Date preset dropdown + calendar */}
-        <div className="relative">
+        {/* Período (data) — mantido como estava, à direita */}
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           <Popover open={presetOpen} onOpenChange={setPresetOpen}>
             <PopoverTrigger asChild>
               <button className={cn(
@@ -268,171 +443,62 @@ export function PipelineFiltersBar({ filters, onChange, closerOptions = [] }: Pr
               </div>
             </PopoverContent>
           </Popover>
+
+          {(filters.dateFrom || filters.dateTo || customDate) && (
+            <div className="flex items-center gap-1">
+              <Popover open={calFromOpen} onOpenChange={setCalFromOpen}>
+                <PopoverTrigger asChild>
+                  <button className="text-[10px] px-2 py-1 border border-border rounded hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all">
+                    {filters.dateFrom ? format(new Date(filters.dateFrom + "T12:00:00"), "dd/MM/yyyy") : "De..."}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={filters.dateFrom ? new Date(filters.dateFrom + "T12:00:00") : undefined}
+                    onSelect={handleCalFromSelect}
+                    locale={ptBR}
+                    className={cn("p-3 pointer-events-auto")}
+                  />
+                </PopoverContent>
+              </Popover>
+              <span className="text-[10px] text-muted-foreground">–</span>
+              <Popover open={calToOpen} onOpenChange={setCalToOpen}>
+                <PopoverTrigger asChild>
+                  <button className="text-[10px] px-2 py-1 border border-border rounded hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all">
+                    {filters.dateTo ? format(new Date(filters.dateTo + "T12:00:00"), "dd/MM/yyyy") : "Até..."}
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar
+                    mode="single"
+                    selected={filters.dateTo ? new Date(filters.dateTo + "T12:00:00") : undefined}
+                    onSelect={handleCalToSelect}
+                    locale={ptBR}
+                    className={cn("p-3 pointer-events-auto")}
+                  />
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
         </div>
-
-        {/* Custom date range pickers (shown when date filter is active) */}
-        {(filters.dateFrom || filters.dateTo || currentPreset === "personalizado") && (
-          <div className="flex items-center gap-1">
-            <Popover open={calFromOpen} onOpenChange={setCalFromOpen}>
-              <PopoverTrigger asChild>
-                <button className="text-[10px] px-2 py-1 border border-border rounded hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all">
-                  {filters.dateFrom ? format(new Date(filters.dateFrom + "T12:00:00"), "dd/MM/yyyy") : "De..."}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={filters.dateFrom ? new Date(filters.dateFrom + "T12:00:00") : undefined}
-                  onSelect={handleCalFromSelect}
-                  locale={ptBR}
-                  className={cn("p-3 pointer-events-auto")}
-                />
-              </PopoverContent>
-            </Popover>
-            <span className="text-[10px] text-muted-foreground">–</span>
-            <Popover open={calToOpen} onOpenChange={setCalToOpen}>
-              <PopoverTrigger asChild>
-                <button className="text-[10px] px-2 py-1 border border-border rounded hover:border-primary/40 text-muted-foreground hover:text-foreground transition-all">
-                  {filters.dateTo ? format(new Date(filters.dateTo + "T12:00:00"), "dd/MM/yyyy") : "Até..."}
-                </button>
-              </PopoverTrigger>
-              <PopoverContent className="w-auto p-0" align="start">
-                <Calendar
-                  mode="single"
-                  selected={filters.dateTo ? new Date(filters.dateTo + "T12:00:00") : undefined}
-                  onSelect={handleCalToSelect}
-                  locale={ptBR}
-                  className={cn("p-3 pointer-events-auto")}
-                />
-              </PopoverContent>
-            </Popover>
-          </div>
-        )}
-
-        <button onClick={() => setOpen(!open)}
-          className={cn("flex items-center gap-1.5 text-xs border rounded-lg px-3 py-1.5 transition-all",
-            hasF ? "border-primary/40 text-primary bg-primary/10" : "border-border text-muted-foreground hover:text-foreground")}>
-          <Filter size={12} />Filtros
-        </button>
-        {hasF && <button onClick={() => onChange(defaultFilters)} className="flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"><X size={12} />Limpar</button>}
       </div>
-      {open && (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 bg-card/50 border border-border rounded-xl p-3">
-          {/* Reunião realizada no mês */}
-          <div>
-            <label className="text-[10px] text-muted-foreground block mb-1">Reunião realizada</label>
-            <label className={cn(
-              "inline-flex items-center gap-1.5 text-xs border rounded-lg px-2 py-1.5",
-              filters.reuniaoRealizadaMonth ? "border-emerald-500/50 text-emerald-600 bg-emerald-500/10" : "border-border text-muted-foreground"
-            )}>
-              <CalendarIcon size={12} />
-              <input
-                type="month"
-                value={filters.reuniaoRealizadaMonth}
-                onChange={e => onChange({ ...filters, reuniaoRealizadaMonth: e.target.value })}
-                className="bg-transparent outline-none text-xs [&::-webkit-calendar-picker-indicator]:dark:invert"
-              />
-              {filters.reuniaoRealizadaMonth && (
-                <button
-                  type="button"
-                  onClick={() => onChange({ ...filters, reuniaoRealizadaMonth: "" })}
-                  className="hover:text-foreground"
-                  title="Limpar"
-                >
-                  <X size={10} />
-                </button>
-              )}
-            </label>
-          </div>
 
-          {/* Status */}
-          <div>
-            <label className="text-[10px] text-muted-foreground block mb-1">Status</label>
-            <div className="flex gap-1 flex-wrap">
-              {(["todos", "aberto", "ganho", "perdido"] as const).map(s => (
-                <button key={s} onClick={() => onChange({ ...filters, status: s })}
-                  className={cn("text-[10px] px-2 py-1 rounded-full border transition-all capitalize",
-                    filters.status === s ? "bg-primary/20 text-primary border-primary/40" : "border-border text-muted-foreground hover:text-foreground")}>
-                  {s === "todos" ? "Todos" : s.charAt(0).toUpperCase() + s.slice(1) + "s"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* FDS */}
-          <div>
-            <label className="text-[10px] text-muted-foreground block mb-1">Origem do lead</label>
-            <button
-              onClick={() => onChange({ ...filters, apenasFimDeSemana: !filters.apenasFimDeSemana })}
-              className={cn("text-[10px] px-2 py-1 rounded-full border transition-all flex items-center gap-1",
-                filters.apenasFimDeSemana ? "bg-amber-500/20 text-amber-500 border-amber-500/40" : "border-border text-muted-foreground hover:text-foreground")}
-            >
-              <CalendarIcon size={10} /> FDS
-            </button>
-          </div>
-
-          {/* Tipo documento */}
-          <div>
-            <label className="text-[10px] text-muted-foreground block mb-1">Documento</label>
-            <div className="flex gap-1 flex-wrap">
-              {(["todos", "cnpj", "cpf", "nenhum"] as const).map(td => (
-                <button
-                  key={td}
-                  onClick={() => onChange({ ...filters, tipoDocumento: td })}
-                  className={cn(
-                    "text-[10px] px-2 py-1 rounded-full border transition-all",
-                    filters.tipoDocumento === td ? "bg-primary/20 text-primary border-primary/40" : "border-border text-muted-foreground hover:text-foreground"
-                  )}
-                >
-                  {td === "todos" ? "Todos" : td === "cnpj" ? "CNPJ" : td === "cpf" ? "CPF" : "Sem doc"}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Closer */}
-          <div>
-            <label className="text-[10px] text-muted-foreground block mb-1">Closer</label>
-            <div className="flex gap-1 flex-wrap">
-              {closerOptions.map(c => (
-                <button key={c} onClick={() => {
-                  const next = filters.closers.includes(c) ? filters.closers.filter(x => x !== c) : [...filters.closers, c];
-                  onChange({ ...filters, closers: next });
-                }}
-                  className={cn("text-[10px] px-2 py-1 rounded-full border transition-all",
-                    filters.closers.includes(c) ? "bg-primary/20 text-primary border-primary/40" : "border-border text-muted-foreground")}>
-                  {c}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Parados há */}
-          <div>
-            <label className="text-[10px] text-muted-foreground block mb-1">Parados há mais de (dias)</label>
-            <input type="number" value={filters.staleDays ?? ""} onChange={e => onChange({ ...filters, staleDays: e.target.value ? Number(e.target.value) : null })}
-              placeholder="Ex: 7" className="w-full text-xs bg-muted/50 border border-border rounded px-2 py-1.5 text-foreground" />
-          </div>
-
-          {/* Etapas */}
-          <div className="sm:col-span-2 lg:col-span-3">
-            <label className="text-[10px] text-muted-foreground block mb-1">Etapas</label>
-            <div className="flex gap-1 flex-wrap">
-              {STAGE_ORDER.map(s => (
-                <button key={s} onClick={() => {
-                  const next = filters.stages.includes(s) ? filters.stages.filter(x => x !== s) : [...filters.stages, s];
-                  onChange({ ...filters, stages: next });
-                }}
-                  className={cn("text-[10px] px-2 py-1 rounded-full border transition-all",
-                    filters.stages.includes(s) ? "bg-primary/20 text-primary border-primary/40" : "border-border text-muted-foreground")}>
-                  {STAGE_CONFIG[s].label}
-                </button>
-              ))}
-            </div>
-          </div>
+      {chips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5">
+          {chips.map(chip => (
+            <span key={chip.key} className="inline-flex items-center gap-1 rounded-full border border-primary/40 bg-primary/10 py-0.5 pl-2.5 pr-1 text-xs text-primary">
+              {chip.label}
+              <button type="button" onClick={chip.remove} aria-label={`Remover ${chip.label}`} className="rounded-full p-0.5 hover:bg-primary/20">
+                <X size={12} />
+              </button>
+            </span>
+          ))}
+          <button type="button" onClick={() => { setCustomDate(false); onChange(defaultFilters); }} className="ml-1 text-xs text-muted-foreground underline-offset-2 hover:text-foreground hover:underline">
+            Limpar filtros
+          </button>
         </div>
       )}
     </div>
   );
 }
-
