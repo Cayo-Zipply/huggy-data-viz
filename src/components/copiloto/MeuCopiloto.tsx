@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, Copy, Eye, EyeOff, RefreshCw } from 'lucide-react';
+import { Check, ChevronDown, Copy, Download, Eye, EyeOff, RefreshCw } from 'lucide-react';
 import { supabase } from '@/lib/supabaseExternal';
 import { useAuth } from '@/contexts/AuthContext';
 import { useToast } from '@/hooks/use-toast';
@@ -16,14 +16,11 @@ import { MODOS, maskToken, pctUtil, type CopilotoEtapa, type CopilotoModo, type 
 
 const db = supabase as any;
 type Config = { modo: CopilotoModo; token: string | null; atualizado_em: string | null };
-const PASSOS = [
-  'Peça a pasta da extensão ao Cayo e salve no computador.',
-  'No Chrome, abra chrome://extensions e ligue o "Modo do desenvolvedor".',
-  'Clique em "Carregar sem compactação" e escolha a pasta.',
-  'Entre numa reunião do Meet, cole o seu código no painel "Copiloto PQA" e clique em Conectar.',
-  'Ligue as legendas do Meet (botão CC) em Português. A legenda só aparece para você.',
-  'Painel e card podem ser arrastados pela barra de título. Duplo clique volta ao lugar padrão.',
-];
+const EXTENSAO_URL = 'https://riyfdcmmabvpcubusujw.supabase.co/functions/v1/copiloto-extensao';
+const CHROME_EXT = 'chrome://extensions';
+const VISTO_KEY = 'copiloto_instalar_visto';
+const primeiraVisita = () => { try { return localStorage.getItem(VISTO_KEY) !== '1'; } catch { return false; } };
+const B = ({ children }: { children: ReactNode }) => <strong className="font-medium text-foreground">{children}</strong>;
 const Failed = ({ onRetry }: { onRetry: () => void }) =>
   <div role="alert" className="space-y-2"><p className="text-sm text-destructive">Não foi possível carregar. Tente novamente.</p><Button variant="outline" size="sm" onClick={onRetry}>Tentar novamente</Button></div>;
 
@@ -31,6 +28,21 @@ export function MeuCopiloto() {
   const { user } = useAuth(); const qc = useQueryClient(); const { toast } = useToast();
   const [show, setShow] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  const [instalarAberto, setInstalarAberto] = useState(primeiraVisita);
+  useEffect(() => { try { localStorage.setItem(VISTO_KEY, '1'); } catch { /* sem armazenamento */ } }, []);
+  const versao = useQuery({
+    queryKey: ['copiloto-extensao-versao'], staleTime: 30 * 60_000, retry: false,
+    queryFn: async () => {
+      const r = await fetch(`${EXTENSAO_URL}?info=1`);
+      if (!r.ok) throw new Error('versao');
+      const j = await r.json();
+      return typeof j?.versao === 'string' && j.versao ? (j.versao as string) : null;
+    },
+  });
+  const copiarEndereco = async () => {
+    try { await navigator.clipboard.writeText(CHROME_EXT); toast({ title: 'Endereço copiado' }); }
+    catch { toast({ title: 'Não foi possível copiar', variant: 'destructive' }); }
+  };
   const cfgKey = ['copiloto-config', user?.id];
 
   const config = useQuery({
@@ -133,12 +145,30 @@ export function MeuCopiloto() {
               <Button variant="outline" size="sm" onClick={() => setConfirm(true)} disabled={novoToken.isPending}><RefreshCw className="mr-2 h-4 w-4" />Gerar novo código</Button>
             </div>
           )}
-          <Collapsible>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button asChild>
+              <a href={EXTENSAO_URL} target="_blank" rel="noopener noreferrer"><Download className="mr-2 h-4 w-4" />Baixar extensão</a>
+            </Button>
+            {versao.data && <span className="text-sm text-muted-foreground">Versão {versao.data}</span>}
+          </div>
+          <Collapsible open={instalarAberto} onOpenChange={setInstalarAberto}>
             <CollapsibleTrigger className="group flex items-center gap-1 text-sm font-medium text-foreground hover:text-primary">
               <ChevronDown className="h-4 w-4 transition-transform group-data-[state=open]:rotate-180" />Como instalar
             </CollapsibleTrigger>
             <CollapsibleContent>
-              <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">{PASSOS.map(p => <li key={p}>{p}</li>)}</ol>
+              <ol className="mt-3 list-decimal space-y-2 pl-5 text-sm text-muted-foreground">
+                <li>Clique em <B>Baixar extensão</B> e descompacte o .zip numa pasta fixa (ex.: Documentos). Vai aparecer a pasta <B>copiloto-pqa</B>. Não apague essa pasta depois: o Chrome lê a extensão dela.</li>
+                <li>
+                  No Chrome, abra <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs text-foreground">{CHROME_EXT}</code>
+                  <Button variant="outline" size="sm" className="mx-1.5 h-6 px-2 text-xs" onClick={copiarEndereco} aria-label="Copiar endereço chrome://extensions"><Copy className="mr-1 h-3 w-3" />Copiar</Button>
+                  e ligue o <B>Modo do desenvolvedor</B>, no canto superior direito.
+                </li>
+                <li>Clique em <B>Carregar sem compactação</B> e escolha a pasta <B>copiloto-pqa</B>.</li>
+                <li>Entre numa reunião do Meet, cole o seu código no painel "Copiloto PQA" e clique em <B>Conectar</B>.</li>
+                <li>Ligue as legendas do Meet (botão CC) em Português. A legenda só aparece para você.</li>
+                <li>Painel e card podem ser arrastados pela barra de título. Duplo clique volta ao lugar padrão.</li>
+              </ol>
+              <p className="mt-3 border-t border-border pt-3 text-xs text-muted-foreground">Saiu versão nova? O painel no Meet avisa. Baixe de novo, descompacte por cima da pasta antiga e clique no ↻ do Copiloto PQA em chrome://extensions. O código continua salvo.</p>
             </CollapsibleContent>
           </Collapsible>
         </CardContent>
