@@ -1,5 +1,6 @@
 import { useState, useMemo } from "react";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { usePipelineData } from "@/components/pipeline/usePipelineData";
 import { formatBRL } from "@/components/pipeline/types";
 import { Table, TableHeader, TableBody, TableRow, TableHead, TableCell } from "@/components/ui/table";
@@ -190,6 +191,7 @@ export default function Contratos() {
     const set = new Set(cards.map(c => c.owner).filter(Boolean) as string[]);
     return Array.from(set).sort();
   }, [cards]);
+  const { visibleCloserNames } = useTeamMembers();
 
   const toggleSelect = (id: string) => {
     setSelectedIds(prev => {
@@ -264,7 +266,7 @@ export default function Contratos() {
           className="text-xs border border-border rounded-lg px-2 py-1.5 bg-background text-foreground"
         >
           <option value="todos">Todos vendedores</option>
-          {owners.map(o => <option key={o} value={o}>{o}</option>)}
+          {visibleCloserNames.map(o => <option key={o} value={o}>{o}</option>)}
         </select>
 
         {/* Criação presets */}

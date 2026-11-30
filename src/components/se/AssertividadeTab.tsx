@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { PersonAvatar } from "@/components/PersonAvatar";
+import { useTeamMembers } from "@/hooks/useTeamMembers";
 
 export type AssertividadeRow = {
   closer: string | null;
@@ -219,13 +220,7 @@ export function AssertividadeTab({
 }) {
   const [closer, setCloser] = useState("all");
 
-  const closers = useMemo(
-    () =>
-      Array.from(
-        new Set(rows.map((r) => r.closer).filter((c): c is string => !!c))
-      ).sort(),
-    [rows]
-  );
+  const { visibleCloserNames: closers } = useTeamMembers();
 
   const filtradas = useMemo(
     () => (closer === "all" ? rows : rows.filter((r) => r.closer === closer)),

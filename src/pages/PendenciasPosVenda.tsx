@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { CheckCircle2, ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { cn } from "@/lib/utils";
 import {
   fmtData,
@@ -35,10 +36,7 @@ export default function PendenciasPosVenda() {
   const [closerFiltro, setCloserFiltro] = useState("all");
   const [dispensar, setDispensar] = useState<PendenciaEmail | null>(null);
 
-  const closers = useMemo(
-    () => Array.from(new Set(items.map((i) => i.closer).filter(Boolean))) as string[],
-    [items]
-  );
+  const { visibleCloserNames: closers } = useTeamMembers();
 
   const rows = useMemo(() => {
     return items.filter((i) => {

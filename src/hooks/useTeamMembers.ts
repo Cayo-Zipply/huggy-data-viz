@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { supabaseExt as supabase } from "@/lib/supabaseExternal";
+import { fetchVisibleCloserNames } from "@/lib/closerDropdown";
 
 const EMPTY_MEMBERS: never[] = [];
 const EMPTY_NAMES: string[] = [];
@@ -20,11 +21,10 @@ async function fetchTeam(): Promise<{ members: TeamMember[]; visibleCloserNames:
       .from("user_profiles")
       .select("id, nome, role")
       .in("role", ["admin", "closer", "sdr"]),
-    supabase
-      .from("user_profiles")
-      .select("nome")
-      .eq("visivel_dropdown_closer", true)
-      .order("nome", { ascending: true }),
+    fetchVisibleCloserNames(supabase as unknown as Parameters<typeof fetchVisibleCloserNames>[0]).then(
+      data => ({ data, error: null }),
+      error => ({ data: [], error }),
+    ),
   ]);
 
   const { data, error } = membersResult;
@@ -43,7 +43,7 @@ async function fetchTeam(): Promise<{ members: TeamMember[]; visibleCloserNames:
   if (visibleClosersResult.error) {
     console.warn("useTeamMembers visible closers:", visibleClosersResult.error.message);
   } else {
-    visibleCloserNames = (visibleClosersResult.data ?? []).map((profile: any) => profile.nome);
+    visibleCloserNames = visibleClosersResult.data;
   }
   return { members, visibleCloserNames };
 }

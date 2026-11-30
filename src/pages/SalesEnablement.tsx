@@ -2,6 +2,7 @@ import { useState, useMemo, Fragment } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabaseExternal";
 import { useToast } from "@/hooks/use-toast";
+import { useTeamMembers } from "@/hooks/useTeamMembers";
 
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
@@ -1389,13 +1390,7 @@ function ReunioesTab({
   });
   const selosPorReuniao = useMemo(() => new Map(selos.map(s => [s.readai_meeting_id, s])), [selos]);
 
-  const closers = useMemo(
-    () =>
-      Array.from(
-        new Set(rows.map((r) => r.closer).filter((c): c is string => !!c))
-      ).sort(),
-    [rows]
-  );
+  const { visibleCloserNames: closers } = useTeamMembers();
 
   const filtered = useMemo(() => {
     const q = busca.trim().toLowerCase();

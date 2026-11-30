@@ -762,7 +762,7 @@ export function PipelinePanel() {
           </div>
           {subTab === "kanban" && (
             <div className="border-t border-border/60 pt-3">
-              <PipelineFiltersBar filters={filters} onChange={setFilters} closerOptions={reportOwnerOptions} />
+              <PipelineFiltersBar filters={filters} onChange={setFilters} closerOptions={visibleCloserNames} />
             </div>
           )}
           <HorariosDialog open={showHorarios} onOpenChange={setShowHorarios} />

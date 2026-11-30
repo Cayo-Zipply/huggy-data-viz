@@ -1,3 +1,7 @@
+# Filtros de closer
+- [x] Usar perfis habilitados ordenados por nome nos chips do Pipeline e filtros de reuniões, assertividade, pontualidade, pós-venda e contratos; preservar listas históricas e cálculos.
+- [x] Dois testes passaram e compilação validada; conta temporária redirecionou ao login, então opções com dados reais não verificadas.
+
 # Termo de adesão do relatório
 - [x] Ajustar modalidade, formulário e pagamento do termo sem alterar mensalidade.
 - [x] Ajustar check, ações de geração, avisos e rótulo do card.

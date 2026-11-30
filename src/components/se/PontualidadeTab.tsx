@@ -10,6 +10,7 @@ import {
 import { toast } from "sonner";
 import { supabase } from "@/lib/supabaseExternal";
 import { useAuth } from "@/contexts/AuthContext";
+import { useTeamMembers } from "@/hooks/useTeamMembers";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -249,10 +250,7 @@ export function PontualidadeTab() {
     () => Array.from(new Set(rows.map((row) => monthFromLocal(row.quando_local)).filter(Boolean))).sort().reverse(),
     [rows]
   );
-  const closers = useMemo(
-    () => Array.from(new Set(rows.map((row) => row.closer).filter((name): name is string => Boolean(name)))).sort(),
-    [rows]
-  );
+  const { visibleCloserNames: closers } = useTeamMembers();
 
   const periodRows = useMemo(
     () => rows.filter((row) => (month === "all" || monthFromLocal(row.quando_local) === month) && (closer === "all" || row.closer === closer)),
