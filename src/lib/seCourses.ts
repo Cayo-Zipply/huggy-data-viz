@@ -33,7 +33,7 @@ export function certificateFileError(file: { name: string; type?: string; size: 
   return null;
 }
 
-const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v);
+const isDate = (v: unknown) => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}/.test(v);
 const asNumber = (v: unknown) => typeof v === 'number' ? v : typeof v === 'string' && /^\d+([.,]\d+)?$/.test(v.trim()) ? Number(v.trim().replace(',', '.')) : null;
 const brDate = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
 
@@ -52,7 +52,7 @@ export function courseCost(v: Course['custo']) {
 }
 /** Prazo em data ("até 15/12/2026"), em dias ("em até 30 dias") ou o texto cadastrado. */
 export function courseDeadline(v: Course['prazo']) {
-  if (isDate(v)) return `até ${brDate(v)}`;
+  if (isDate(v)) return `até ${brDate(String(v))}`;
   const n = asNumber(v); if (n != null) return n > 0 ? `em até ${n} ${n === 1 ? 'dia' : 'dias'}` : null;
   return typeof v === 'string' && v.trim() ? v.trim() : null;
 }
@@ -62,7 +62,7 @@ export const todaySP = (now = new Date()) => now.toLocaleDateString('en-CA', { t
 
 /** Vencido = curso obrigatório, prazo em data já passada e nenhum certificado enviado. */
 export function isOverdue(row: Pick<TeamCourseStatus, 'obrigatorio' | 'prazo' | 'status'>, today = todaySP()) {
-  return !!row.obrigatorio && row.status === 'nao_enviado' && isDate(row.prazo) && row.prazo.slice(0, 10) < today;
+  return !!row.obrigatorio && row.status === 'nao_enviado' && isDate(row.prazo) && String(row.prazo).slice(0, 10) < today;
 }
 
 interface ProfileRole { user_id: string | null; role?: string | null; secondary_role?: string | null; funcoes?: string[] | null }
