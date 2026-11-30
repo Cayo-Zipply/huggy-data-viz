@@ -4,13 +4,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { MeuCopiloto } from '@/components/copiloto/MeuCopiloto';
 import { EtapasAdmin } from '@/components/copiloto/EtapasAdmin';
+import { ObjecoesAdmin } from '@/components/copiloto/ObjecoesAdmin';
 import { UsoTime } from '@/components/copiloto/UsoTime';
 
 export default function Copiloto() {
   const { isAdmin } = useAuth();
   const [params, setParams] = useSearchParams();
   const aba = params.get('aba');
-  const tab = isAdmin && (aba === 'etapas' || aba === 'uso') ? aba : 'meu';
+  const tab = isAdmin && (aba === 'etapas' || aba === 'objecoes' || aba === 'uso') ? aba : 'meu';
   const setTab = (v: string) => setParams(prev => { const next = new URLSearchParams(prev); if (v === 'meu') next.delete('aba'); else next.set('aba', v); return next; });
 
   return (
@@ -27,12 +28,14 @@ export default function Copiloto() {
           <TabsList>
             <TabsTrigger value="meu">Meu Copiloto</TabsTrigger>
             <TabsTrigger value="etapas">Etapas</TabsTrigger>
+            <TabsTrigger value="objecoes">Objeções</TabsTrigger>
             <TabsTrigger value="uso">Uso do time</TabsTrigger>
           </TabsList>
         </Tabs>
       )}
       {tab === 'meu' && <MeuCopiloto />}
       {tab === 'etapas' && <EtapasAdmin />}
+      {tab === 'objecoes' && <ObjecoesAdmin />}
       {tab === 'uso' && <UsoTime />}
     </div>
   );

@@ -22,4 +22,4 @@
 - Pipeline filter choices live in PipelineFilters: multi-select status/document use statusList/tiposDocumento (empty = all) with the legacy single fields kept in sync, so filters saved in sessionStorage by older versions keep working; applyFilters is covered by tests/pipelineFilters.test.ts.
 
 - Material de Apoio groups by `aba` and renders by `tipo` (never the legacy `categoria`); ordering, search, edital badge, script parsing and ficha copy text live in materialApoio with unit tests, and admin edits go through the "..." card menu.
-- Copiloto PQA lives at /copiloto (tabs via aba=etapas|uso, admin only); it only calls the existing copiloto_* RPCs/tables/view, never selects another user's token, and trigger normalization, token mask and team-usage merge stay in copiloto with unit tests.
+- Copiloto PQA lives at /copiloto (tabs via aba=etapas|objecoes|uso, admin only); it only calls the existing copiloto_* RPCs/tables/view, never selects another user's token, and trigger normalization, objection matching (word-start, * = up to 3 words), token mask and team-usage merge stay in copiloto with unit tests.

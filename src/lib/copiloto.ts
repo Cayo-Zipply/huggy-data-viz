@@ -62,3 +62,52 @@ export function mergeUsoTime(uso: CopilotoUso[], configs: CopilotoConfigRow[], n
   }
   return rows.sort((a, b) => (a.nome ?? 'zzz').localeCompare(b.nome ?? 'zzz', 'pt-BR'));
 }
+
+// ── Objeções ────────────────────────────────────────────────────────────────
+export type CopilotoObjecao = { id: string; ordem: number; prioridade: number | null; codigo: string; nome: string; gatilhos: string[] | null; isolar: string | null; diga: string | null; evite: string | null; contorno: string | null; ativo: boolean; atualizado_em?: string | null };
+export const LIMITE_PALAVRAS = { isolar: 12, diga: 25, evite: 6 } as const;
+
+export const countWords = (s?: string | null) => (s ?? '').trim().split(/\s+/).filter(Boolean).length;
+
+/** Código (slug) gerado do nome: minúsculas, sem acento, sem espaço. */
+export function slugCodigo(nome: string): string {
+  return normalizeGatilho(nome).replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+}
+/** Garante código único acrescentando _2, _3… */
+export function uniqueCodigo(nome: string, existentes: string[]): string {
+  const base = slugCodigo(nome) || 'objecao';
+  if (!existentes.includes(base)) return base;
+  let n = 2; while (existentes.includes(`${base}_${n}`)) n++;
+  return `${base}_${n}`;
+}
+
+/** Texto da fala pronto para casar: normalizado e com pontuação virando espaço. */
+const normalizeFala = (s: string) => normalizeGatilho(s).replace(/[^a-z0-9]+/g, ' ').trim();
+
+/** Frase → expressão que casa no começo de palavra; * pula até 3 palavras. */
+export function gatilhoRegex(gatilho: string): RegExp | null {
+  const tokens = normalizeGatilho(gatilho).split(/\s+/).map(t => t === '*' ? '*' : t.replace(/[^a-z0-9]+/g, '')).filter(Boolean);
+  while (tokens[0] === '*') tokens.shift();
+  while (tokens[tokens.length - 1] === '*') tokens.pop();
+  if (!tokens.length) return null;
+  let src = '(?:^| )';
+  tokens.forEach((t, i) => {
+    if (t === '*') { src += '(?:[a-z0-9]+ ){0,3}'; return; }
+    src += t;
+    if (i < tokens.length - 1) src += ' ';
+  });
+  return new RegExp(src);
+}
+export const gatilhoCasa = (gatilho: string, fala: string) => gatilhoRegex(gatilho)?.test(normalizeFala(fala)) ?? false;
+
+/** Objeções ativas que disparariam com a fala, da menor prioridade para a maior. */
+export function matchObjecoes<T extends Pick<CopilotoObjecao, 'ativo' | 'gatilhos' | 'prioridade' | 'ordem'>>(objecoes: T[], fala: string): { objecao: T; frase: string }[] {
+  if (!normalizeFala(fala)) return [];
+  const out: { objecao: T; frase: string }[] = [];
+  for (const o of objecoes) {
+    if (!o.ativo) continue;
+    const frase = (o.gatilhos ?? []).find(g => gatilhoCasa(g, fala));
+    if (frase) out.push({ objecao: o, frase });
+  }
+  return out.sort((a, b) => (a.objecao.prioridade ?? 999) - (b.objecao.prioridade ?? 999) || a.objecao.ordem - b.objecao.ordem);
+}
