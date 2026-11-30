@@ -20,3 +20,5 @@
 - External courses live in CursosTab as the "Cursos" tab of /treinamento (aba=cursos); certificates upload only to certificados/<uid>/<curso_id>.pdf, and file validation, overdue and commercial-team rules stay in seCourses with unit tests.
 - Recommended books live in LivrosTab as the "Livros" tab of /treinamento (aba=livros); cover lookup (Google Books fallback, zoom retry), the livros/<id>.jpg upload path and file/URL validation stay in seBooks with unit tests, and only admins persist a found cover.
 - Pipeline filter choices live in PipelineFilters: multi-select status/document use statusList/tiposDocumento (empty = all) with the legacy single fields kept in sync, so filters saved in sessionStorage by older versions keep working; applyFilters is covered by tests/pipelineFilters.test.ts.
+
+- Material de Apoio groups by `aba` and renders by `tipo` (never the legacy `categoria`); ordering, search, edital badge, script parsing and ficha copy text live in materialApoio with unit tests, and admin edits go through the "..." card menu.
