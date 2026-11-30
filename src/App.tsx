@@ -21,6 +21,7 @@ const Feedbacks = lazy(() => import("@/pages/Feedbacks"));
 const MaterialApoio = lazy(() => import("@/pages/MaterialApoio"));
 const SalesEnablement = lazy(() => import("@/pages/SalesEnablement"));
 const Treinamento = lazy(() => import("@/pages/Treinamento"));
+const Copiloto = lazy(() => import("@/pages/Copiloto"));
 const Pool = lazy(() => import("@/pages/Pool"));
 const PendenciasPosVenda = lazy(() => import("@/pages/PendenciasPosVenda"));
 const Esquadrao = lazy(() => import("@/pages/Esquadrao"));
@@ -238,6 +239,7 @@ const App = () => (
               <Route path="/material-apoio" element={<MaterialApoio />} />
               <Route path="/sales-enablement" element={<SalesEnablement />} />
               <Route path="/treinamento" element={<Treinamento />} />
+              <Route path="/copiloto" element={<Copiloto />} />
               <Route path="/campanhas" element={<RoleGuard roles={["admin"]}><CampanhasMeta /></RoleGuard>} />
               <Route path="/criativos" element={<RoleGuard roles={["admin"]}><Criativos /></RoleGuard>} />
               <Route path="/esquadrao" element={<Esquadrao />} />

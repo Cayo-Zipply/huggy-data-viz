@@ -26,6 +26,7 @@ const CHUNKS: Record<string, () => Promise<unknown>> = {
   "/material-apoio": () => import("@/pages/MaterialApoio"),
   "/sales-enablement": () => import("@/pages/SalesEnablement"),
   "/treinamento": () => import("@/pages/Treinamento"),
+  "/copiloto": () => import("@/pages/Copiloto"),
   "/feedbacks": () => import("@/pages/Feedbacks"),
   "/comparativo": () => import("@/components/ComparisonPanel"),
   "/rentabilidade": () => import("@/components/RevenuePanel"),

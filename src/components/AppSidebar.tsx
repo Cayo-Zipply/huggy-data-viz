@@ -27,7 +27,7 @@ import {
   Radio,
   Send,
   Megaphone,
-  Clock, PlayCircle } from "lucide-react";
+  Clock, PlayCircle, Headset } from "lucide-react";
 import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -68,6 +68,7 @@ const MENU_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "PERFORMANCE",
     items: [
       { key: "/sales-enablement", label: "Black Ops", icon: Sparkles, roles: ["admin", "sdr", "closer"] },
+      { key: "/copiloto", label: "Copiloto PQA", icon: Headset, roles: ["admin", "sdr", "closer"] },
       { key: "/treinamento", label: "Treinamento", icon: PlayCircle, roles: ["admin", "sdr", "closer"] },
       { key: "/esquadrao", label: "Esquadrão", icon: Crosshair, roles: ["admin", "sdr", "closer"] },
       { key: "/material-apoio", label: "Material de Apoio", icon: BookOpen, roles: ["admin", "sdr", "closer"] },
