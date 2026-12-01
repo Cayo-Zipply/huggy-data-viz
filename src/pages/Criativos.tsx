@@ -17,6 +17,7 @@ import { ScreenRefreshing } from "@/components/ScreenRefreshing";
 import { CRIATIVOS_KEYS } from "@/lib/screenCache";
 import { useSearchParams } from "react-router-dom";
 import { BibliotecaCriativos } from "@/components/criativos/BibliotecaCriativos";
+import { ContratosDoCriativo, ContratosPorCriativo } from "@/components/criativos/ContratosCriativo";
 
 type Criativo = Record<string, any> & { nome: string; ad_id: string };
 
@@ -79,7 +80,10 @@ function CriativosDesempenho() {
   const [campanha, setCampanha] = useState<string>("__all");
   const [ordem, setOrdem] = useState<keyof typeof SORTS>("gasto");
   const [soAtivos, setSoAtivos] = useState(false);
-  const [aberto, setAberto] = useState<Criativo | null>(null);
+  const [aberto, setAberto] = useState<{ c: Criativo; aba: "metricas" | "contratos" } | null>(null);
+  const [params, setParams] = useSearchParams();
+  const visao = params.get("visao") === "contratos" ? "contratos" : "cards";
+  const setVisao = (v: "cards" | "contratos") => setParams((p) => { const n = new URLSearchParams(p); if (v === "contratos") n.set("visao", v); else n.delete("visao"); return n; }, { replace: true });
   const pCamp = campanha === "__all" ? null : campanha;
 
   const resumoQ = useQuery({
@@ -196,16 +200,25 @@ function CriativosDesempenho() {
 
         {/* Controles do grid */}
         <div className="flex flex-wrap items-center gap-3">
-          <span className="text-xs text-muted-foreground">Ordenar por</span>
-          <Select value={ordem} onValueChange={(v) => setOrdem(v as keyof typeof SORTS)}>
-            <SelectTrigger className="h-9 w-[230px]"><SelectValue /></SelectTrigger>
-            <SelectContent>{Object.entries(SORTS).map(([k, s]) => <SelectItem key={k} value={k}>{s.label}</SelectItem>)}</SelectContent>
-          </Select>
-          <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={soAtivos} onCheckedChange={setSoAtivos} /> Só ativos</label>
-          <span className="ml-auto text-xs text-muted-foreground">{lista.length} criativos</span>
+          <div className="flex rounded-md border border-border p-0.5">
+            {([["cards", "Cards"], ["contratos", "Contratos"]] as const).map(([k, l]) => (
+              <button key={k} aria-pressed={visao === k} onClick={() => setVisao(k)} className={cn("px-3 py-1 text-xs rounded", visao === k ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>{l}</button>
+            ))}
+          </div>
+          {visao === "cards" && <>
+            <span className="text-xs text-muted-foreground">Ordenar por</span>
+            <Select value={ordem} onValueChange={(v) => setOrdem(v as keyof typeof SORTS)}>
+              <SelectTrigger className="h-9 w-[230px]"><SelectValue /></SelectTrigger>
+              <SelectContent>{Object.entries(SORTS).map(([k, s]) => <SelectItem key={k} value={k}>{s.label}</SelectItem>)}</SelectContent>
+            </Select>
+            <label className="flex items-center gap-2 text-xs text-muted-foreground"><Switch checked={soAtivos} onCheckedChange={setSoAtivos} /> Só ativos</label>
+            <span className="ml-auto text-xs text-muted-foreground">{lista.length} criativos</span>
+          </>}
         </div>
 
-        {listQ.isError ? (
+        {visao === "contratos" ? (
+          <ContratosPorCriativo ini={ini} fim={fim} campanha={pCamp} criativos={listQ.data ?? []} />
+        ) : listQ.isError ? (
           <div className="text-center py-10 space-y-2"><p className="text-sm text-muted-foreground">Não foi possível carregar os criativos.</p><Button size="sm" variant="outline" onClick={() => listQ.refetch()}>Tentar de novo</Button></div>
         ) : listQ.isLoading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">{Array.from({ length: 8 }).map((_, i) => <Skeleton key={i} className="h-[520px]" />)}</div>
@@ -213,12 +226,12 @@ function CriativosDesempenho() {
           <p className="text-center py-10 text-sm text-muted-foreground">Nenhum criativo no período.</p>
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
-            {lista.map((c) => <CriativoCard key={c.ad_id ?? c.nome} c={c} medias={medias} onClick={() => setAberto(c)} />)}
+            {lista.map((c) => <CriativoCard key={c.ad_id ?? c.nome} c={c} medias={medias} onClick={() => setAberto({ c, aba: "metricas" })} onContratos={() => setAberto({ c, aba: "contratos" })} />)}
           </div>
         )}
       </div>
 
-      <CriativoModal c={aberto} onClose={() => setAberto(null)} ini={ini} fim={fim} isAdmin={isAdmin}
+      <CriativoModal c={aberto?.c ?? null} abaInicial={aberto?.aba ?? "metricas"} campanha={pCamp} onClose={() => setAberto(null)} ini={ini} fim={fim} isAdmin={isAdmin}
         onEcho={(c) => { setAberto(null); openChat("marketing", `Analise o criativo '${c.nome}' no período ${br(ini)}–${br(fim)}: o que manter, o que mudar e se devo escalar ou pausar.`); }} />
     </div>
   );
@@ -251,7 +264,8 @@ export default function Criativos() {
   );
 }
 
-function CriativoCard({ c, medias, onClick }: { c: Criativo; medias: any; onClick: () => void }) {
+function CriativoCard({ c, medias, onClick, onContratos }: { c: Criativo; medias: any; onClick: () => void; onContratos: () => void }) {
+  const temContratos = Number(c.contratos ?? 0) > 0;
   const ativo = c.status === "ACTIVE";
   const nz = (v: any) => (v == null ? null : Number(v));
   return (
@@ -278,7 +292,12 @@ function CriativoCard({ c, medias, onClick }: { c: Criativo; medias: any; onClic
         <div className="grid grid-cols-2 gap-2 rounded-md bg-primary/10 border border-primary/20 p-2">
           <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">ROAS</p>{roasPill(c.roas)}</div>
           <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">CAC</p><p className="text-sm font-semibold tabular-nums">{c.cac ? brl(c.cac) : "—"}</p></div>
-          <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Contratos</p><p className="text-sm font-semibold tabular-nums">{num(c.contratos ?? 0)}</p></div>
+          <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Contratos</p>{temContratos ? (
+            <span role="button" tabIndex={0} title="Ver os contratos deste criativo"
+              onClick={(e) => { e.stopPropagation(); onContratos(); }}
+              onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.stopPropagation(); onContratos(); } }}
+              className="inline-block text-sm font-semibold tabular-nums cursor-pointer underline-offset-4 decoration-primary/70 hover:underline hover:text-primary focus-visible:underline outline-none">{num(c.contratos)}</span>
+          ) : <p className="text-sm font-semibold tabular-nums">{num(c.contratos ?? 0)}</p>}</div>
           <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Reuniões</p><p className="text-sm font-semibold tabular-nums">{num(c.reunioes_realizadas ?? 0)}</p></div>
         </div>
         <div className="space-y-1.5">
@@ -303,7 +322,9 @@ const FORMATOS = [
   { k: "INSTAGRAM_STANDARD", l: "Instagram" },
 ];
 
-function CriativoModal({ c, onClose, ini, fim, isAdmin, onEcho }: { c: Criativo | null; onClose: () => void; ini: string; fim: string; isAdmin: boolean; onEcho: (c: Criativo) => void }) {
+function CriativoModal({ c, abaInicial, campanha, onClose, ini, fim, isAdmin, onEcho }: { c: Criativo | null; abaInicial: "metricas" | "contratos"; campanha: string | null; onClose: () => void; ini: string; fim: string; isAdmin: boolean; onEcho: (c: Criativo) => void }) {
+  const [aba, setAba] = useState<string>(abaInicial);
+  useEffect(() => { if (c) setAba(abaInicial); }, [c, abaInicial]);
   const [fmt, setFmt] = useState("MOBILE_FEED_STANDARD");
   const [src, setSrc] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -349,8 +370,8 @@ function CriativoModal({ c, onClose, ini, fim, isAdmin, onEcho }: { c: Criativo 
           </div>
           <div className="space-y-4">
             {isAdmin && <Button size="sm" variant="outline" className="border-primary/40 text-primary" onClick={() => onEcho(c)}><Sparkles /> Perguntar ao Echo</Button>}
-            <Tabs defaultValue="metricas">
-              <TabsList><TabsTrigger value="metricas">Métricas</TabsTrigger><TabsTrigger value="copy">Copy</TabsTrigger></TabsList>
+            <Tabs value={aba} onValueChange={setAba}>
+              <TabsList><TabsTrigger value="metricas">Métricas</TabsTrigger><TabsTrigger value="copy">Copy</TabsTrigger><TabsTrigger value="contratos">Contratos</TabsTrigger></TabsList>
               <TabsContent value="metricas" className="space-y-4">
                 <div className="space-y-2">
                   {etapas.map(([l, v], i) => {
@@ -381,6 +402,9 @@ function CriativoModal({ c, onClose, ini, fim, isAdmin, onEcho }: { c: Criativo 
               <TabsContent value="copy" className="space-y-3">
                 <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Título</p><p className="text-sm whitespace-pre-line">{c.titulo || "—"}</p></div>
                 <div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Texto</p><p className="text-sm whitespace-pre-line">{c.texto || "—"}</p></div>
+              </TabsContent>
+              <TabsContent value="contratos">
+                {aba === "contratos" && <ContratosDoCriativo ini={ini} fim={fim} adName={c.nome} campanha={campanha} />}
               </TabsContent>
             </Tabs>
           </div>

@@ -23,3 +23,4 @@
 
 - Material de Apoio groups by `aba` and renders by `tipo` (never the legacy `categoria`); ordering, search, edital badge, script parsing and ficha copy text live in materialApoio with unit tests, and admin edits go through the "..." card menu.
 - Copiloto PQA lives at /copiloto (tabs via aba=etapas|objecoes|uso, admin only); it only calls the existing copiloto_* RPCs/tables/view, never selects another user's token, and trigger normalization, objection matching (word-start, * = up to 3 words), token mask and team-usage merge stay in copiloto with unit tests.
+- Contracts per creative on /criativos read only the mkt_criativo_contratos RPC with the page period and campaign filter (never recount in the frontend so totals match the card); grouping, late-sale badge and CSV live in criativoContratos with unit tests, and the Cards/Contratos toggle is the visao URL param.
