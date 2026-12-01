@@ -6,6 +6,8 @@ interface MonthSelectorProps {
   selectedMonth: string;
   onSelectMonth: (month: string) => void;
   months?: MonthOption[];
+  /** Texto exibido no lugar do nome do mês (ex.: intervalo manual "01/11 – 15/11"). */
+  label?: string;
 }
 
 // Legacy static list (fallback)
@@ -18,10 +20,10 @@ export const months = [
   { key: 'fevereiro', label: 'Fevereiro 2025' },
 ];
 
-export const MonthSelector = ({ selectedMonth, onSelectMonth, months: dynamicMonths }: MonthSelectorProps) => {
+export const MonthSelector = ({ selectedMonth, onSelectMonth, months: dynamicMonths, label }: MonthSelectorProps) => {
   const list = dynamicMonths || months;
   const currentIdx = list.findIndex(m => m.key === selectedMonth);
-  const currentLabel = currentIdx >= 0 ? list[currentIdx].label : "—";
+  const currentLabel = label || (currentIdx >= 0 ? list[currentIdx].label : "—");
 
   // list[0] is newest. Left arrow = previous (older) = higher index.
   // Right arrow = next (newer) = lower index.

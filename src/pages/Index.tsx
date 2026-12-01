@@ -33,7 +33,13 @@ import { FaturamentoPorFormaPagamentoCard } from "@/components/FaturamentoPorFor
 const FunilCriativo = lazy(() => import("@/components/FunilCriativo").then(m => ({ default: m.FunilCriativo })));
 const MarketingOverview = lazy(() => import("@/components/MarketingOverview").then(m => ({ default: m.MarketingOverview })));
 import { supabase } from "@/integrations/supabase/client";
-import { useFarolMetricasTime, useFarolMetricasSdr, useReunioesRealizadasMes } from "@/hooks/useFarolRpc";
+import { useFarolMetricasTime, useFarolMetricasSdr, useReunioesRealizadasPeriodo } from "@/hooks/useFarolRpc";
+import { useComercialPeriodo } from "@/hooks/useComercialPeriodo";
+import { hojeSP, isoDia, mesDoPeriodo, mesDoRotulo, mostraVariacao, periodoAnterior, periodoDoMes, rotuloPeriodo, type Periodo } from "@/lib/dashboardPeriodo";
+import type { MonthOption } from "@/hooks/useMarketingData";
+
+/** 'YYYY-MM' de uma opção do seletor de mês do topo. */
+const mesDaOpcao = (o: MonthOption): string | null => (o.source === "hardcoded" ? mesDoRotulo(o.label) : o.raw.slice(0, 7));
 
 const Index = () => {
   const location = useLocation();
@@ -66,14 +72,23 @@ const Index = () => {
   // Dynamic marketing data with overrides
   const { months: dynamicMonths, defaultMonth, getMonthData, getPreviousMonthData, getLeadMetrics, getPreviousLeadMetrics, loading: marketingLoading } = useMarketingData(overridesMap, mounted("marketing") || mounted("comparativo"));
 
-  const [selectedMonth, setSelectedMonth] = useState<string>("");
-
-  // Set default month once data loads
-  useEffect(() => {
-    if (defaultMonth && !selectedMonth) {
-      setSelectedMonth(defaultMonth);
-    }
-  }, [defaultMonth, selectedMonth]);
+  // Período único da página inteira (Marketing + Comercial). O seletor de mês do
+  // topo, os atalhos e o calendário do Marketing alteram só este estado.
+  const [periodo, setPeriodo] = useState<Periodo>(() => periodoDoMes(isoDia(hojeSP()).slice(0, 7)));
+  const periodoPrev = useMemo(() => periodoAnterior(periodo), [periodo]);
+  const mesPeriodo = useMemo(() => mesDoPeriodo(periodo), [periodo]);
+  // Mês inteiro: vale snapshot, ajuste manual e a mesma fonte do Farol. Intervalo: só desde/ate.
+  const mesCheio = !!mesPeriodo;
+  const mesRef = mesPeriodo ?? periodo.ate.slice(0, 7);
+  const selectedOpt = useMemo(() => dynamicMonths.find(o => mesDaOpcao(o) === mesRef), [dynamicMonths, mesRef]);
+  const selectedMonth = selectedOpt?.key ?? "";
+  const setSelectedMonth = (key: string) => {
+    const opt = dynamicMonths.find(m => m.key === key);
+    const mes = opt ? mesDaOpcao(opt) : null;
+    if (mes) setPeriodo(periodoDoMes(mes));
+  };
+  const periodoLabel = rotuloPeriodo(periodo);
+  const comparar = mostraVariacao(periodo);
 
   const currentData = getMonthData(selectedMonth);
   const previousData = getPreviousMonthData(selectedMonth);
@@ -81,22 +96,18 @@ const Index = () => {
   const previousLeadMetrics = getPreviousLeadMetrics(selectedMonth);
 
   // Detect if current month is hardcoded (Sep 24 – Feb 25)
-  const isHardcoded = dynamicMonths.find(m => m.key === selectedMonth)?.source === "hardcoded";
-
-  // Convert selected month key (e.g. "abril_2026") to YYYY-MM using the raw
-  // value from dynamicMonths (which is "2026-04-01" for dynamic entries).
-  const selectedMonthYYYYMM = useMemo(() => {
-    const opt = dynamicMonths.find(m => m.key === selectedMonth);
-    if (!opt || opt.source === "hardcoded") return "";
-    return opt.raw.slice(0, 7); // "2026-04-01" -> "2026-04"
-  }, [dynamicMonths, selectedMonth]);
+  const isHardcoded = selectedOpt?.source === "hardcoded";
+  const selectedMonthYYYYMM = isHardcoded ? "" : mesRef;
 
   // Live marketing data (Meta Ads from meta_ads_daily filtered by campaigns,
   // commercial metrics from leads). Only used for non-hardcoded months.
   const live = useMarketingLive(selectedMonthYYYYMM, mounted("marketing"));
+  // Cards da seção Comercial: mesmo período da página e os N dias anteriores (comparação).
+  const comQ = useComercialPeriodo(periodo, mounted("marketing") && !isHardcoded);
+  const comPrevQ = useComercialPeriodo(periodoPrev, mounted("marketing") && !isHardcoded && comparar);
 
   const getVariation = (current: number, previous: number | undefined) => {
-    if (!previous) return undefined;
+    if (!comparar || !previous) return undefined;
     return calculateVariation(current, previous);
   };
 
@@ -142,7 +153,7 @@ const Index = () => {
   const prevCpmView = isHardcoded ? previousData?.cpm : prevLiveCpm;
 
   // Overrides manuais para métricas comerciais (vendas, faturamento, reuniões)
-  const overrideAtual = selectedMonthYYYYMM ? overridesMap[selectedMonthYYYYMM] : null;
+  const overrideAtual = mesCheio && selectedMonthYYYYMM ? overridesMap[selectedMonthYYYYMM] : null;
   const prevMonthYYYYMM = useMemo(() => {
     if (!selectedMonthYYYYMM) return "";
     const [y, m] = selectedMonthYYYYMM.split("-").map(Number);
@@ -153,17 +164,17 @@ const Index = () => {
 
   // Mensagens/Vendas: hardcoded uses currentData (which has static values),
   // dynamic uses live counts from `leads`
-  let effectiveMensagens = isHardcoded ? (currentData?.mensagens || 0) : (live.leadsStats?.mensagens ?? 0);
-  let effectiveMensagensEfetivas = isHardcoded ? (currentData?.mensagensEfetivas || 0) : (live.leadsStats?.mensagens ?? 0);
+  let effectiveMensagens = isHardcoded ? (currentData?.mensagens || 0) : (comQ.data?.mensagens ?? 0);
+  let effectiveMensagensEfetivas = isHardcoded ? (currentData?.mensagensEfetivas || 0) : (comQ.data?.mensagens ?? 0);
   let effectiveVendas = isHardcoded
     ? (currentData?.vendas || 0)
-    : (overrideAtual?.manual_vendas ?? live.leadsStats?.vendas ?? 0);
+    : (overrideAtual?.manual_vendas ?? comQ.data?.vendas ?? 0);
   let effectiveFaturamento = isHardcoded
     ? (currentData?.faturamento || 0)
-    : (overrideAtual?.manual_faturamento ?? live.leadsStats?.faturamento ?? 0);
+    : (overrideAtual?.manual_faturamento ?? comQ.data?.faturamento ?? 0);
   let reunioesRealizadas = isHardcoded
     ? (currentSales?.funnel?.reunioes?.realizado || 0)
-    : (overrideAtual?.manual_reunioes ?? live.leadsStats?.reunioesRealizadas ?? 0);
+    : (overrideAtual?.manual_reunioes ?? 0);
   let reunioesMarcadas: number | undefined = isHardcoded
     ? undefined
     : (live.leadsStats?.reunioesAgendadas ?? 0);
@@ -175,10 +186,11 @@ const Index = () => {
     () => new Date().toISOString().slice(0, 7),
     []
   );
-  const [snapshot, setSnapshot] = useState<any>(null);
+  const [snapshotMes, setSnapshot] = useState<any>(null);
+  const snapshot = mesCheio ? snapshotMes : null;
   useEffect(() => {
     setSnapshot(null);
-    if (!mounted("marketing") || !selectedMonthYYYYMM || selectedMonthYYYYMM === currentYYYYMM) return;
+    if (!mounted("marketing") || !mesCheio || !selectedMonthYYYYMM || selectedMonthYYYYMM === currentYYYYMM) return;
     let cancelled = false;
     supabase
       .from("farol_snapshot_mensal" as any)
@@ -191,7 +203,7 @@ const Index = () => {
     return () => {
       cancelled = true;
     };
-  }, [selectedMonthYYYYMM, currentYYYYMM, visited]);
+  }, [selectedMonthYYYYMM, mesCheio, currentYYYYMM, visited]);
 
   if (snapshot) {
     effectiveVendas = Number(snapshot.vendas) || 0;
@@ -205,8 +217,8 @@ const Index = () => {
   // Faturamento / Vendas — espelho exato do Farol: soma da RPC
   // `farol_metricas_time` (mesma fonte usada em FarolPanel). Garante que
   // o card Faturamento do Marketing bate 1:1 com o Farol.
-  const farolTimeQ = useFarolMetricasTime(selectedMonthYYYYMM, mounted("marketing") && !isHardcoded);
-  const farolTimeRows: any[] | null = !isHardcoded && farolTimeQ.data ? farolTimeQ.data : null;
+  const farolTimeQ = useFarolMetricasTime(selectedMonthYYYYMM, mounted("marketing") && !isHardcoded && mesCheio);
+  const farolTimeRows: any[] | null = !isHardcoded && mesCheio && farolTimeQ.data ? farolTimeQ.data : null;
 
   if (!snapshot && farolTimeRows && !isHardcoded && overrideAtual?.manual_faturamento == null) {
     effectiveFaturamento = farolTimeRows.reduce(
@@ -254,9 +266,9 @@ const Index = () => {
   }
   // Reuniões realizadas: todo lead em Reunião Realizada / Realizada / Link
   // Enviado / Contrato Assinado com mudança de etapa no mês, inclusive os
-  // perdidos depois (a reunião aconteceu). Contagem exata no banco.
-  const rrMesQ = useReunioesRealizadasMes(selectedMonthYYYYMM, mounted("marketing") && !isHardcoded);
-  const rrPrevQ = useReunioesRealizadasMes(prevMonthYYYYMM, mounted("marketing") && !isHardcoded);
+  // perdidos depois (a reunião aconteceu). Contagem exata no banco, no período da página.
+  const rrMesQ = useReunioesRealizadasPeriodo(periodo, mounted("marketing") && !isHardcoded);
+  const rrPrevQ = useReunioesRealizadasPeriodo(periodoPrev, mounted("marketing") && !isHardcoded && comparar);
   if (!snapshot && !isHardcoded && overrideAtual?.manual_reunioes == null && rrMesQ.data != null) {
     reunioesRealizadas = rrMesQ.data;
   }
@@ -264,13 +276,13 @@ const Index = () => {
 
   const prevEffectiveMensagens = isHardcoded
     ? (previousData?.mensagens || 0)
-    : (live.leadsStatsPrev?.mensagens ?? 0);
+    : (comPrevQ.data?.mensagens ?? 0);
   const prevEffectiveMensagensEfetivas = isHardcoded
     ? (previousData?.mensagensEfetivas || 0)
     : (live.leadsStatsPrev?.mensagens ?? 0);
   const prevEffectiveVendas = isHardcoded
     ? (previousData?.vendas || 0)
-    : (overridePrev?.manual_vendas ?? live.leadsStatsPrev?.vendas ?? 0);
+    : (comPrevQ.data?.vendas ?? 0);
 
   // CPA from live data
   const liveCpa = effectiveVendas > 0 ? investimentoView / effectiveVendas : 0;
@@ -295,7 +307,7 @@ const Index = () => {
   const isHardcodedPrev = dynamicMonths.length > 1 && dynamicMonths[dynamicMonths.findIndex(m => m.key === selectedMonth) + 1]?.source === "hardcoded";
   const prevReunioes = isHardcodedPrev
     ? (prevSales?.funnel?.reunioes?.realizado || 0)
-    : (overridePrev?.manual_reunioes ?? rrPrevQ.data ?? live.leadsStatsPrev?.reunioesRealizadas ?? 0);
+    : (rrPrevQ.data ?? 0);
   const prevCustoPorReuniao = prevReunioes > 0 && (prevInvestimentoView ?? 0) > 0
     ? (prevInvestimentoView ?? 0) / prevReunioes
     : undefined;
@@ -314,7 +326,7 @@ const Index = () => {
     return f > 0 ? `${f.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}x` : "—";
   })();
 
-  if (!selectedMonth) return null;
+  if (!defaultMonth) return null;
 
   return (
     <div className="min-h-screen bg-background">
@@ -337,6 +349,7 @@ const Index = () => {
               selectedMonth={selectedMonth}
               onSelectMonth={setSelectedMonth}
               months={dynamicMonths}
+              label={periodoLabel}
               hideMonthSelector={
                 activeTab === "rentabilidade" ||
                 activeTab === "consolidado" ||
@@ -351,7 +364,7 @@ const Index = () => {
           {mounted("marketing") && (
           <div className={isMarketing ? "" : "hidden"}>
             <SinalCampanhasHoje />
-            <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Carregando…</div>}><MarketingOverview mes={selectedMonthYYYYMM || undefined} /></Suspense>
+            <Suspense fallback={<div className="p-6 text-sm text-muted-foreground">Carregando…</div>}><MarketingOverview periodo={periodo} onPeriodoChange={setPeriodo} /></Suspense>
 
             {/* ===== Bloco Comercial ===== */}
             <div className="mt-8 sm:mt-10 pt-6 sm:pt-8 border-t border-border">
@@ -375,19 +388,19 @@ const Index = () => {
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-4">
                   <MetricCard title="Vendas" value={formatNumber(effectiveVendas)} variation={getVariation(effectiveVendas, prevEffectiveVendas)} delay={0} />
                   <MetricCard title="Faturamento" value={formatCurrency(effectiveFaturamento)} delay={50} />
-                  <MetricCard title="Reuniões Realizadas" value={formatNumber(reunioesRealizadas)} variation={getVariation(reunioesRealizadas, prevReunioes)} tooltip="Conta todo lead em Reunião Realizada, Realizada, Link Enviado ou Contrato Assinado com mudança de etapa no mês, inclusive os perdidos depois da reunião." delay={100} />
+                  <MetricCard title="Reuniões Realizadas" value={formatNumber(reunioesRealizadas)} variation={getVariation(reunioesRealizadas, prevReunioes)} tooltip="Conta todo lead em Reunião Realizada, Realizada, Link Enviado ou Contrato Assinado com mudança de etapa no período, inclusive os perdidos depois da reunião." delay={100} />
                   <MetricCard title="Mensagens" value={formatNumber(effectiveMensagens)} variation={getVariation(effectiveMensagens, prevEffectiveMensagens)} delay={150} />
                   <MetricCard title="Ticket Médio" value={effectiveVendas > 0 ? formatCurrency(effectiveFaturamento / effectiveVendas) : "—"} delay={200} />
                   <MetricCard title="Conv. Reuniões" value={conversaoReunioes > 0 ? formatPercent(conversaoReunioes) : "—"} variation={getVariation(conversaoReunioes, prevConversaoReunioes)} delay={250} />
                 </div>
 
-                {/* Faturamento por forma de pagamento — mesmo período do mês selecionado */}
-                <FaturamentoPorFormaPagamentoCard
-                  mes={selectedMonthYYYYMM}
-                  mesLabel={dynamicMonths.find(m => m.key === selectedMonth)?.label ?? ""}
-                />
+                {/* Faturamento por forma de pagamento — mesmo período da página */}
+                <FaturamentoPorFormaPagamentoCard inicio={periodo.desde} fim={periodo.ate} periodoLabel={periodoLabel} />
 
                 {/* Farol por closer (pace + projeção por dias úteis) */}
+                {!mesCheio ? (
+                  <p className="text-xs text-muted-foreground">Farol por closer (metas e projeção) aparece só com um mês inteiro selecionado.</p>
+                ) : (
                 <FarolCloserCards
                   porCloser={live.leadsStats?.porCloser ?? []}
                   metasCloser={live.metasCloser ?? []}
@@ -398,6 +411,7 @@ const Index = () => {
                   totalReunioesRealizadas={reunioesRealizadas}
                   investimento={investimentoView}
                 />
+                )}
 
               </div>
             )}

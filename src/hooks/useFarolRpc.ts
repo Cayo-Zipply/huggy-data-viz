@@ -1,5 +1,6 @@
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabaseExternal";
+import { limitesPeriodoSP, type Periodo } from "@/lib/dashboardPeriodo";
 
 // Fonte única (cache compartilhado) das RPCs do Farol. Mesma queryKey em
 // todas as telas => React Query reaproveita o resultado em vez de repetir.
@@ -63,12 +64,12 @@ export function limitesMesSP(mes: string): { inicio: string; fimExclusivo: strin
   return { inicio: `${mes}-01T00:00:00-03:00`, fimExclusivo: `${prox}-01T00:00:00-03:00` };
 }
 
-/** Reuniões realizadas no mês: contagem exata de leads na etapa com mudança de etapa no mês. */
-export function useReunioesRealizadasMes(mes: string | null | undefined, enabled = true) {
+/** Reuniões realizadas no período (desde/ate, fuso de São Paulo): contagem exata de leads na etapa com mudança de etapa no período. */
+export function useReunioesRealizadasPeriodo(p: Periodo, enabled = true) {
   return useQuery({
-    queryKey: ["reunioes_realizadas_mes", mes],
+    queryKey: ["reunioes_realizadas_periodo", p.desde, p.ate],
     queryFn: async () => {
-      const { inicio, fimExclusivo } = limitesMesSP(mes as string);
+      const { inicio, fimExclusivo } = limitesPeriodoSP(p);
       const { count, error } = await supabase
         .from("leads")
         .select("id", { count: "exact", head: true })
@@ -78,7 +79,7 @@ export function useReunioesRealizadasMes(mes: string | null | undefined, enabled
       if (error) { console.error("[Marketing] reuniões realizadas:", error); throw error; }
       return count ?? 0;
     },
-    enabled: enabled && !!mes && /^\d{4}-\d{2}$/.test(mes as string),
+    enabled: enabled && !!p.desde && !!p.ate,
     placeholderData: keepPreviousData,
     staleTime: 60_000,
   });

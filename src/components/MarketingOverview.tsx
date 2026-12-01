@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowRight } from "lucide-react";
@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PeriodPicker, type PeriodoFunil } from "@/components/FunilCriativoFilters";
 import { cn } from "@/lib/utils";
+import { ancoraDoMes, atalhoPeriodo as atalho, periodoAnterior as anterior, mesDoPeriodo as mesInteiro, mesAnteriorDe, mesCompleto as periodoDoMes, mostraVariacao } from "@/lib/dashboardPeriodo";
 
 const GOLD = "hsl(var(--mkt-gold))";
 const TEXT = "hsl(var(--mkt-text))";
@@ -25,31 +26,6 @@ const parse = (s: string) => { const [y, m, d] = s.split("-").map(Number); retur
 const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const diaLabel = (s: string) => { const d = parse(String(s).slice(0, 10)); return `${String(d.getDate()).padStart(2, "0")} ${MESES[d.getMonth()]}`; };
 
-const hojeSP = () => {
-  const p = Object.fromEntries(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date()).map((x) => [x.type, x.value]));
-  return new Date(Number(p.year), Number(p.month) - 1, Number(p.day));
-};
-// Data-âncora: último dia do mês selecionado, ou hoje se for o mês atual (ou mês vazio).
-const ancoraDoMes = (mes?: string): Date => {
-  const hoje = hojeSP();
-  if (!mes || !/^\d{4}-\d{2}$/.test(mes)) return hoje;
-  const [y, m] = mes.split("-").map(Number);
-  if (y === hoje.getFullYear() && m === hoje.getMonth() + 1) return hoje;
-  return new Date(y, m, 0);
-};
-const atalho = (k: "7" | "14" | "mes" | "anterior", t: Date = hojeSP()): PeriodoFunil => {
-  if (k === "mes") return { desde: iso(new Date(t.getFullYear(), t.getMonth(), 1)), ate: iso(t) };
-  if (k === "anterior") return { desde: iso(new Date(t.getFullYear(), t.getMonth() - 1, 1)), ate: iso(new Date(t.getFullYear(), t.getMonth(), 0)) };
-  const s = new Date(t); s.setDate(s.getDate() - (Number(k) - 1));
-  return { desde: iso(s), ate: iso(t) };
-};
-const anterior = (p: PeriodoFunil): PeriodoFunil => {
-  const a = parse(p.desde), b = parse(p.ate);
-  const dias = Math.round((b.getTime() - a.getTime()) / 86400000) + 1;
-  const fim = new Date(a); fim.setDate(fim.getDate() - 1);
-  const ini = new Date(fim); ini.setDate(ini.getDate() - (dias - 1));
-  return { desde: iso(ini), ate: iso(fim) };
-};
 
 const useResumo = (p: PeriodoFunil, camp: string | null, enabled = true) => useQuery({
     placeholderData: keepPreviousData,
@@ -62,30 +38,6 @@ const useResumo = (p: PeriodoFunil, camp: string | null, enabled = true) => useQ
   },
 });
 
-// Mês inteiro: começa no dia 1 e termina no último dia do mês (ou hoje, no mês atual).
-const mesInteiro = (p: PeriodoFunil): string | null => {
-  const a = parse(p.desde), b = parse(p.ate);
-  if (a.getDate() !== 1 || a.getMonth() !== b.getMonth() || a.getFullYear() !== b.getFullYear()) return null;
-  const ultimo = new Date(a.getFullYear(), a.getMonth() + 1, 0);
-  const fimOk = iso(b) === iso(ultimo) || iso(b) === iso(hojeSP());
-  return fimOk ? p.desde.slice(0, 7) : null;
-};
-const mesAnteriorDe = (mes: string) => {
-  const [y, m] = mes.split("-").map(Number);
-  const d = new Date(y, m - 2, 1);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
-};
-const periodoDoMes = (mes: string): PeriodoFunil => {
-  const [y, m] = mes.split("-").map(Number);
-  return { desde: `${mes}-01`, ate: iso(new Date(y, m, 0)) };
-};
-// Período do mês do topo: mês atual = dia 1 até hoje; mês passado = mês inteiro.
-const periodoDoMesSelecionado = (mes?: string): PeriodoFunil => {
-  const t = ancoraDoMes(mes);
-  const hoje = hojeSP();
-  if (t.getFullYear() === hoje.getFullYear() && t.getMonth() === hoje.getMonth()) return atalho("mes", hoje);
-  return periodoDoMes(`${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}`);
-};
 // Reuniões realizadas oficiais (regra no banco): soma de reunioes_realizadas de farol_metricas_time.
 const useReunioesTime = (mes: string | null) => {
   const q = useFarolMetricasTime(mes);
@@ -107,10 +59,11 @@ function Chip({ cur, prev, inverso }: { cur: number; prev: number; inverso?: boo
   );
 }
 
-export function MarketingOverview({ mes }: { mes?: string } = {}) {
-  const [periodo, setPeriodo] = useState<PeriodoFunil>(() => periodoDoMesSelecionado(mes));
-  useEffect(() => { setPeriodo(periodoDoMesSelecionado(mes)); }, [mes]);
-  const ancora = useMemo(() => ancoraDoMes(mes), [mes]);
+/** O período vem da página (Index): os atalhos e o calendário só avisam a troca. */
+export function MarketingOverview({ periodo, onPeriodoChange: setPeriodo }: { periodo: PeriodoFunil; onPeriodoChange: (p: PeriodoFunil) => void }) {
+  // Atalhos ancorados no mês do período: hoje no mês atual, último dia nos outros.
+  const ancora = useMemo(() => ancoraDoMes(periodo.ate.slice(0, 7)), [periodo.ate]);
+  const comparar = mostraVariacao(periodo);
   const [camp, setCamp] = useState("__all");
   const pCamp = camp === "__all" ? null : camp;
   const prevP = useMemo(() => anterior(periodo), [periodo]);
@@ -228,7 +181,7 @@ export function MarketingOverview({ mes }: { mes?: string } = {}) {
             <p className="mkt-label">{k.l}</p>
             {loading ? <Skeleton className="h-8 w-24 mt-2" /> : <p title={k.full ?? k.v} style={KPI_VALUE_STYLE} className={cn("mkt-value mt-1", KPI_VALUE_CLASS, k.real && "text-mkt-gold")}>{k.v}</p>}
             {k.sub && !loading && <p className="text-[10px] text-mkt-muted mt-0.5 leading-snug">{k.sub}</p>}
-            <div className="mt-1.5 h-5">{!loading && !prev.isLoading && !k.semSeta && <Chip cur={k.cur} prev={k.prev} inverso={k.inverso} />}</div>
+            <div className="mt-1.5 h-5">{comparar && !loading && !prev.isLoading && !k.semSeta && <Chip cur={k.cur} prev={k.prev} inverso={k.inverso} />}</div>
           </div>
         ))}
       </div>

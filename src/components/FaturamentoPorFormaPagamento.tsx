@@ -81,16 +81,15 @@ function pctLabel(pct: number): string {
 }
 
 export function FaturamentoPorFormaPagamentoCard({
-  mes,
-  mesLabel,
+  inicio,
+  fim,
+  periodoLabel,
 }: {
-  mes: string;
-  mesLabel: string;
+  /** Período da página (YYYY-MM-DD), o mesmo do Marketing e dos demais cards. */
+  inicio: string;
+  fim: string;
+  periodoLabel: string;
 }) {
-  const { inicio, fim } = useMemo(
-    () => (mes ? rangeDoMes(mes) : { inicio: "", fim: "" }),
-    [mes],
-  );
 
   const q = useQuery({
     queryKey: ["faturamento_por_forma_pagamento", inicio, fim],
@@ -114,7 +113,7 @@ export function FaturamentoPorFormaPagamentoCard({
   const total = linhas.reduce((s, l) => s + l.valor, 0);
   const totalVendas = linhas.reduce((s, l) => s + l.qtd, 0);
 
-  if (!mes) return null;
+  if (!inicio || !fim) return null;
 
   return (
     <div className="bg-card border border-border rounded-lg p-4">
@@ -122,8 +121,8 @@ export function FaturamentoPorFormaPagamentoCard({
         <h4 className="text-sm font-semibold text-foreground">
           Faturamento por forma de pagamento
         </h4>
-        {mesLabel && (
-          <p className="text-xs text-muted-foreground mt-0.5 capitalize">{mesLabel}</p>
+        {periodoLabel && (
+          <p className="text-xs text-muted-foreground mt-0.5">{periodoLabel}</p>
         )}
       </div>
 
