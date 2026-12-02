@@ -22,6 +22,7 @@ export type Database = {
           publicado_em: string
           titulo: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           id?: string
@@ -53,6 +54,7 @@ export type Database = {
           user_id: string
           user_name: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           descricao: string
@@ -100,6 +102,7 @@ export type Database = {
           uploaded_by_nome: string | null
           url_publica: string | null
         }
+        ComputedFields: never
         Insert: {
           conteudo_texto?: string | null
           created_at?: string
@@ -146,6 +149,7 @@ export type Database = {
           texto: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           autor_nome?: string | null
           autor_user_id?: string | null
@@ -181,6 +185,7 @@ export type Database = {
           valor_anterior: string | null
           valor_novo: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string | null
           descricao: string
@@ -221,6 +226,7 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -266,6 +272,7 @@ export type Database = {
           nome: string
           ordem: number | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean | null
           categoria?: string
@@ -291,6 +298,7 @@ export type Database = {
           id: string
           label_id: string
         }
+        ComputedFields: never
         Insert: {
           card_id: string
           created_at?: string
@@ -348,6 +356,7 @@ export type Database = {
           updated_at: string
           valor_divida: number | null
         }
+        ComputedFields: never
         Insert: {
           anotacoes?: string | null
           closer_stage?: Database["public"]["Enums"]["closer_stage"] | null
@@ -419,6 +428,7 @@ export type Database = {
           reunioes_realizadas_meta: number | null
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           closer: string
           conversao_meta?: number | null
@@ -456,6 +466,7 @@ export type Database = {
           id: string
           name: string
         }
+        ComputedFields: never
         Insert: {
           color?: string
           created_at?: string
@@ -480,6 +491,7 @@ export type Database = {
           sla_horas: number
           updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           acao_ao_estourar?: string | null
           alerta_para?: string[] | null
@@ -512,6 +524,7 @@ export type Database = {
           status: string | null
           title: string
         }
+        ComputedFields: never
         Insert: {
           auto_generated?: boolean | null
           card_id: string
@@ -556,6 +569,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           email: string
@@ -593,11 +607,13 @@ export type Database = {
           ticket_medio_ganho: number | null
           total_leads: number | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
     Functions: {
       is_admin: { Args: { _user_id: string }; Returns: boolean }
+      is_team_member: { Args: { _user_id: string }; Returns: boolean }
       is_weekend_sp: { Args: { ts: string }; Returns: boolean }
     }
     Enums: {
