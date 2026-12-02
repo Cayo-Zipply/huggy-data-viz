@@ -29,6 +29,8 @@ const Criativos = lazy(() => import("@/pages/Criativos"));
 const EquipeOnline = lazy(() => import("@/pages/EquipeOnline"));
 const CampanhasDisparo = lazy(() => import("@/pages/CampanhasDisparo"));
 const CampanhasMeta = lazy(() => import("@/pages/CampanhasMeta"));
+const CorridaCapa = lazy(() => import("@/pages/CorridaCapa"));
+const CorridaVendas = lazy(() => import("@/pages/CorridaVendas"));
 const HorariosAtendimentoPage = lazy(() => import("@/pages/HorariosAtendimento"));
 import { AgentesProvider } from "@/components/agentes/AgentesContext";
 import { AgentFab } from "@/components/agentes/AgentFab";
@@ -38,6 +40,7 @@ import { NovidadesModal } from "@/components/NovidadesModal";
 import { Users, UserCheck } from "lucide-react";
 import { usePresenceHeartbeat } from "@/hooks/usePresenceHeartbeat";
 import { useAppVersion } from "@/hooks/useAppVersion";
+import { saveLoginReturn } from "@/lib/loginReturn";
 import { ConfiraHorariosSemana } from "@/components/horarios/ConfiraHorariosSemana";
 
 const queryClient = new QueryClient({
@@ -92,7 +95,10 @@ function AuthLayout() {
     );
   }
 
-  if (!user) return <Navigate to="/login" replace />;
+  if (!user) {
+    saveLoginReturn(location.pathname, location.search);
+    return <Navigate to="/login" replace />;
+  }
 
   if (!profile || profile.role === null) {
     if (profile && profile.role === null) {
@@ -167,6 +173,15 @@ function AuthLayout() {
 
   if (isAdminTab && profile.role !== "admin") {
     return <Navigate to="/pipeline" replace />;
+  }
+
+  // Corrida de Vendas em modo TV: tela cheia, sem menu lateral nem widgets do Farol.
+  if (location.pathname === "/vendas/corrida" && new URLSearchParams(location.search).get("tv") === "1") {
+    return (
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
+    );
   }
 
   return (
@@ -245,6 +260,8 @@ const App = () => (
               <Route path="/esquadrao" element={<Esquadrao />} />
               <Route path="/pool" element={<Pool />} />
               <Route path="/horarios-atendimento" element={<HorariosAtendimentoPage />} />
+              <Route path="/vendas" element={<CorridaCapa />} />
+              <Route path="/vendas/corrida" element={<CorridaVendas />} />
               <Route path="/pendencias-pos-venda" element={<PendenciasPosVenda />} />
             </Route>
 

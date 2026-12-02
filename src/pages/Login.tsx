@@ -2,6 +2,7 @@ import { useState } from "react";
 import { supabase } from "@/lib/supabaseExternal";
 import { useAuth } from "@/contexts/AuthContext";
 import { Navigate } from "react-router-dom";
+import { takeLoginReturn } from "@/lib/loginReturn";
 
 export default function Login() {
   const { user, loading: authLoading } = useAuth();
@@ -14,7 +15,7 @@ export default function Login() {
   const [message, setMessage] = useState<{ type: "error" | "success"; text: string } | null>(null);
 
   if (!authLoading && user) {
-    return <Navigate to="/pipeline" replace />;
+    return <Navigate to={takeLoginReturn() ?? "/pipeline"} replace />;
   }
 
   const handleSubmit = async (e: React.FormEvent) => {

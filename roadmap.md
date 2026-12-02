@@ -1,3 +1,6 @@
+# Corrida de Vendas
+- [x] Capa em /vendas, corrida em /vendas/corrida, modo TV sem menu, volta ao destino após login e item no menu. Testado com sessão simulada; token real do usuário (chamada sem k com resposta 200), Simulado e tela cheia não conferidos.
+
 # Filtros de closer
 - [x] Treinamento: modo Admin padrão, selos e simulação de closer; 34 testes e navegador com dados controlados passaram, sem alterar banco. Conta admin real indisponível: Kickoff real não conferido.
 - [x] Usar perfis habilitados ordenados por nome nos chips do Pipeline e filtros de reuniões, assertividade, pontualidade, pós-venda e contratos; preservar listas históricas e cálculos.

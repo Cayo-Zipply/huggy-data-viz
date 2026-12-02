@@ -10,6 +10,7 @@ import {
   DollarSign,
   PieChart,
   Kanban,
+  Flag,
   LogOut,
   HelpCircle,
   UsersRound,
@@ -48,6 +49,7 @@ const MENU_GROUPS: { label: string; items: NavItem[] }[] = [
     items: [
       { key: "/farol", label: "Farol", icon: Gauge, roles: ["admin", "sdr", "closer"] },
       { key: "/pipeline", label: "Pipeline", icon: Kanban, roles: ["admin", "sdr", "closer"] },
+      { key: "/vendas", label: "Corrida de Vendas", icon: Flag, roles: ["admin", "sdr", "closer"] },
       { key: "/pool", label: "Modo Pool", icon: Flame, roles: ["admin", "closer"] },
       { key: "/horarios-atendimento", label: "Horários de atendimento", icon: Clock, roles: ["admin", "closer"] },
       { key: "/pendencias-pos-venda", label: "Pendências pós-venda", icon: MailWarning, roles: ["admin", "sdr", "closer"], badge: "pendencias" },
@@ -140,7 +142,7 @@ export function AppSidebar() {
             <div className="space-y-0.5">
               {group.items.map((item) => {
                 const Icon = item.icon;
-                const active = location.pathname === item.key || (item.key === "/pipeline" && location.pathname.startsWith("/lead/"));
+                const active = location.pathname === item.key || (item.key === "/vendas" && location.pathname.startsWith("/vendas/")) || (item.key === "/pipeline" && location.pathname.startsWith("/lead/"));
                 const showBadge = item.badge === "pendencias" && count > 0;
                 return (
                   <button
