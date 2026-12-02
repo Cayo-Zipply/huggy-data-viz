@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { dateSE, draftTrainingContent, embedTrainingUrl, focusTrackCodes, nextDay, safeLink, selectedTrainingCloser, signedTrainingCovers, signedTrainingUrl, trainingCover, trainingErrorMessage, trainingFocusQuery, trainingRows, youtubeTrainingThumbnail, type TrainingContent, type TrainingTrack } from '../src/lib/seTraining';
+import { dateSE, draftTrainingContent, embedTrainingUrl, focusTrackCodes, nextDay, safeLink, selectedTrainingCloser, selectedTrainingView, signedTrainingCovers, signedTrainingUrl, trainingCover, trainingErrorMessage, trainingFocusQuery, trainingRows, youtubeTrainingThumbnail, type TrainingContent, type TrainingTrack } from '../src/lib/seTraining';
 import type { SupabaseClient } from '@supabase/supabase-js';
 describe('Treinamento e reunião da semana',()=>{
  test('admin inicia no primeiro closer e mantém uma seleção válida',()=>{
@@ -45,6 +45,27 @@ describe('Página de treinamento', () => {
  const track = (codigo:string, ordem:number, ativo=true):TrainingTrack => ({codigo,titulo:`Trilha ${codigo}`,ordem,ativo});
  const material = (id:string, trilha:string|null='fechamento', ordem=0, status:TrainingContent['status']='aprovado'):TrainingContent => ({id,titulo:id,descricao:null,tipo:'video',url:'https://youtu.be/abc',storage_path:null,trilha,duracao_min:5,ordem,status});
  const tracks=[track('rapport',1),track('fechamento',2),track('objecoes',3),track('vazia',4),track('inativa',0,false)];
+ test('Admin é padrão apenas para administrador; seleção do closer é preservada',()=>{
+  expect(selectedTrainingView(true,'',['Fillipe','Luka'])).toBe('admin');
+  expect(selectedTrainingView(true,'Fillipe',['Fillipe','Luka'])).toBe('Fillipe');
+  expect(selectedTrainingView(false,'admin',['Fillipe','Luka'])).toBe('');
+ });
+ test('Admin inclui Kickoff somente_admin e rascunhos',()=>{
+  const kickoff={...material('kickoff'),titulo:'Kickoff Comercial — Dezembro 2026',somente_admin:true};
+  expect(trainingRows(tracks,[kickoff,material('draft','fechamento',1,'rascunho')],[],[],true)[0].contents.map(c=>c.id)).toEqual(['kickoff','draft']);
+ });
+ test('arquivados não aparecem nem em Admin',()=>{
+  expect(trainingRows(tracks,[material('old','fechamento',0,'arquivado')],[],[],true)).toEqual([]);
+ });
+ test('simulação do closer só inclui aprovados que não são somente_admin',()=>{
+  expect(trainingRows(tracks,[{...material('kickoff'),somente_admin:true},material('draft','fechamento',0,'rascunho'),material('ok'),material('old','fechamento',0,'arquivado')],[],[])[0].contents.map(c=>c.id)).toEqual(['ok']);
+ });
+ test('Admin não recebe andamento nem conclusão, closer mantém progresso',()=>{
+  const progress=[{conteudo_id:'ok',concluido_em:'2026-12-02T12:00:00Z',segundos_assistidos:120}];
+  const admin=trainingRows(tracks,[material('ok')],[],progress,true)[0].contents[0];
+  expect(admin.concluido_em).toBeNull();expect(admin.segundos_assistidos).toBeNull();
+  expect(trainingRows(tracks,[material('ok')],[],progress)[0].contents[0].segundos_assistidos).toBe(120);
+ });
  test('uma fileira por trilha ativa na ordem da coluna ordem, com vídeos por ordem',()=>{
   const rows=trainingRows(tracks,[material('b','fechamento',2),material('a','fechamento',1),material('r','rapport')],[],[]);
   expect(rows.map(r=>r.codigo)).toEqual(['rapport','fechamento']);

@@ -14,7 +14,7 @@ type Frame = { src: string } | { html: string };
 type Action = 'apresentar' | 'aba' | 'baixar' | 'concluir' | null;
 
 /** Modal de um arquivo do bucket privado: apresenta HTML/PDF em tela cheia dentro do Farol. */
-export function TrainingFileViewer({ content, progress, onClose }: { content: TrainingPlayable; progress?: MyProgress; onClose: () => void }) {
+export function TrainingFileViewer({ content, progress, readOnly = false, onClose }: { content: TrainingPlayable; progress?: MyProgress; readOnly?: boolean; onClose: () => void }) {
   const { user } = useAuth(); const qc = useQueryClient(); const { toast } = useToast();
   const format = trainingFileFormat(content.storage_path);
   const urlRef = useRef<string | null>(null); const iframe = useRef<HTMLIFrameElement>(null);
@@ -30,7 +30,7 @@ export function TrainingFileViewer({ content, progress, onClose }: { content: Tr
     catch { toast({ title: 'Não consegui abrir o arquivo', variant: 'destructive' }); return null; }
   };
   const markStarted = async () => {
-    if (!content.id || !user) return;
+    if (readOnly || !content.id || !user) return;
     try { await registerTrainingProgress(supabase, content.id, 0, null, false); void refresh(); } catch { /* progresso não impede a leitura */ }
   };
   const present = async () => {
@@ -67,7 +67,7 @@ export function TrainingFileViewer({ content, progress, onClose }: { content: Tr
     finally { setAction(null); }
   };
   const finish = async () => {
-    if (!user || !content.id) return;
+    if (readOnly || !user || !content.id) return;
     setAction('concluir');
     try {
       await registerTrainingProgress(supabase, content.id, 0, null, true);
@@ -109,7 +109,7 @@ export function TrainingFileViewer({ content, progress, onClose }: { content: Tr
         {viewable && <Button variant="outline" disabled={busy} onClick={() => void openTab()}>{spin('aba', ExternalLink)}Abrir em nova aba</Button>}
         <Button variant="outline" disabled={busy} onClick={() => void download()}>{spin('baixar', Download)}Baixar arquivo</Button>
       </div>
-      <div className="border-t border-border pt-4"><Button variant={viewable ? 'outline' : 'default'} disabled={busy || completed} onClick={() => void finish()}><Check className="mr-2 h-4 w-4" />{completed ? 'Concluído' : action === 'concluir' ? 'Salvando…' : 'Marcar como concluído'}</Button></div>
+      {!readOnly && <div className="border-t border-border pt-4"><Button variant={viewable ? 'outline' : 'default'} disabled={busy || completed} onClick={() => void finish()}><Check className="mr-2 h-4 w-4" />{completed ? 'Concluído' : action === 'concluir' ? 'Salvando…' : 'Marcar como concluído'}</Button></div>}
     </DialogContent>}
   </Dialog>;
 }

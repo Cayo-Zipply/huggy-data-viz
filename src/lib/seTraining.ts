@@ -3,7 +3,7 @@ export type TrainingContent = {
   id: string; titulo: string; descricao: string | null; tipo: 'video' | 'arquivo' | 'link';
   url: string | null; storage_path: string | null; trilha: string | null; duracao_min: number | null;
   ordem: number; status: 'rascunho' | 'aprovado' | 'arquivado';
-  capa_path?: string | null; capa_url?: string | null;
+  capa_path?: string | null; capa_url?: string | null; somente_admin?: boolean;
 };
 export const draftTrainingContent = (values: Omit<TrainingContent, 'id' | 'status'>) => ({ ...values, status: 'rascunho' as const });
 export type TrainingTrack = { codigo: string; titulo: string; ordem: number | null; ativo?: boolean | null };
@@ -12,6 +12,7 @@ export type TrainingProgress = { conteudo_id: string; iniciado_em?: string | nul
 export type TrainingPlayable = TrainingContent & { concluido_em: string | null; segundos_assistidos?: number | null };
 export type TrainingRow = { codigo: string; titulo: string; foco: boolean; contents: TrainingPlayable[] };
 export const selectedTrainingCloser = (selected: string, closers: string[]) => closers.includes(selected) ? selected : closers[0] ?? '';
+export const selectedTrainingView = (isAdmin: boolean, selected: string, closers: string[]) => !isAdmin ? '' : selected === 'admin' || !selected ? 'admin' : selectedTrainingCloser(selected, closers) || 'admin';
 /** Admin filtra pelo closer escolhido; vendedor recebe do banco só as próprias linhas, sem filtro de identidade. */
 export function trainingFocusQuery(client: Pick<SupabaseClient, 'from'>, closer: string | null) {
   const query = client.from('vw_treinamento_foco').select('*');
@@ -24,12 +25,12 @@ export function focusTrackCodes(focus: TrainingFocus[]) {
   return [...new Set(codes)];
 }
 /** Uma fileira por trilha ativa com vídeo; foco primeiro, depois a ordem normal. */
-export function trainingRows(tracks: TrainingTrack[], contents: TrainingContent[], focus: TrainingFocus[], progress: TrainingProgress[]): TrainingRow[] {
+export function trainingRows(tracks: TrainingTrack[], contents: TrainingContent[], focus: TrainingFocus[], progress: TrainingProgress[], adminView = false): TrainingRow[] {
   const focusCodes = focusTrackCodes(focus);
   const done = new Map(progress.map(p => [p.conteudo_id, p]));
   const rows = [...tracks].filter(t => t.ativo !== false).sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map(t => ({
     codigo: t.codigo, titulo: t.titulo, foco: focusCodes.includes(t.codigo),
-    contents: contents.filter(c => c.trilha === t.codigo && c.status === 'aprovado').sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map(c => ({ ...c, concluido_em: done.get(c.id)?.concluido_em ?? null, segundos_assistidos: done.get(c.id)?.segundos_assistidos ?? null })),
+    contents: contents.filter(c => c.trilha === t.codigo && (adminView ? c.status !== 'arquivado' : c.status === 'aprovado' && !c.somente_admin)).sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0)).map(c => ({ ...c, concluido_em: adminView ? null : done.get(c.id)?.concluido_em ?? null, segundos_assistidos: adminView ? null : done.get(c.id)?.segundos_assistidos ?? null })),
   })).filter(r => r.contents.length > 0);
   return [...rows.filter(r => r.foco).sort((a, b) => focusCodes.indexOf(a.codigo) - focusCodes.indexOf(b.codigo)), ...rows.filter(r => !r.foco)];
 }

@@ -1,4 +1,5 @@
 # Filtros de closer
+- [x] Treinamento: modo Admin padrão, selos e simulação de closer; 34 testes e navegador com dados controlados passaram, sem alterar banco. Conta admin real indisponível: Kickoff real não conferido.
 - [x] Usar perfis habilitados ordenados por nome nos chips do Pipeline e filtros de reuniões, assertividade, pontualidade, pós-venda e contratos; preservar listas históricas e cálculos.
 - [x] Dois testes passaram e compilação validada; conta temporária redirecionou ao login, então opções com dados reais não verificadas.
 

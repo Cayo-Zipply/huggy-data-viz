@@ -12,9 +12,9 @@ import { MY_TRAINING_PROGRESS_KEY } from '@/hooks/useMyTrainingProgress';
 import { downloadTraining, embedTrainingUrl, safeLink, signedTrainingUrl, trainingErrorMessage, type TrainingPlayable } from '@/lib/seTraining';
 import { SAVE_EVERY_MS, advanceWatched, canConclude, loadYoutubeApi, registerTrainingProgress, watchedPercent, youtubeVideoId, type MyProgress, type YTPlayer } from '@/lib/seProgress';
 
-type ViewerProps = { content: TrainingPlayable; progress?: MyProgress; onClose: () => void };
+type ViewerProps = { content: TrainingPlayable; progress?: MyProgress; readOnly?: boolean; onClose: () => void };
 
-function TrainingMediaViewer({ content, progress, onClose }: ViewerProps) {
+function TrainingMediaViewer({ content, progress, readOnly = false, onClose }: ViewerProps) {
   const { user } = useAuth(); const qc = useQueryClient(); const { toast } = useToast();
   const [url, setUrl] = useState<string | null>(null); const [loading, setLoading] = useState(true);
   const [error, setError] = useState(''); const [progressReady, setProgressReady] = useState(false);
@@ -36,7 +36,7 @@ function TrainingMediaViewer({ content, progress, onClose }: ViewerProps) {
 
   const save = useCallback(async (ended: boolean) => {
     const w = watched.current;
-    if (!content.id || !w.duration) return;
+    if (readOnly || !content.id || !w.duration) return;
     const max = w.max; const concluir = ended && canConclude(max, w.duration);
     if (!concluir && max <= w.sentMax) return;
     w.sentAt = Date.now(); w.sentMax = max;
@@ -46,7 +46,7 @@ function TrainingMediaViewer({ content, progress, onClose }: ViewerProps) {
       setPercent(p => Math.max(p, saved.percentual ?? local));
       if (saved.concluido ?? (concluir || local > 90)) setCompleted(true);
     } catch { w.sentMax = -1; /* tenta de novo na próxima amostra */ }
-  }, [content.id]);
+  }, [content.id, readOnly]);
   const track = useCallback((now: number, duration: number) => {
     const w = watched.current;
     if (duration > 0) w.duration = duration;
@@ -69,9 +69,9 @@ function TrainingMediaViewer({ content, progress, onClose }: ViewerProps) {
         const resolved = content.storage_path ? await signedTrainingUrl(supabase, content.storage_path) : safeLink(content.url);
         if (!resolved) throw new Error('Este conteúdo ainda não tem um endereço válido.');
         // Vídeo medido registra o progresso pelo player; os demais entram como "em andamento" ao abrir.
-        if (!measured) await registerTrainingProgress(supabase, content.id, 0, null, false);
+        if (!measured && !readOnly) await registerTrainingProgress(supabase, content.id, 0, null, false);
         if (active) { setUrl(resolved); setProgressReady(true); }
-        if (!measured) void refresh();
+        if (!measured && !readOnly) void refresh();
       } catch (e) { if (active) setError(trainingErrorMessage(e, 'Não foi possível abrir o conteúdo.')); }
       finally { if (active) setLoading(false); }
     };
@@ -101,7 +101,7 @@ function TrainingMediaViewer({ content, progress, onClose }: ViewerProps) {
   }, [youtubeId, url, loading, resumeAt, sample, flush]);
 
   const finish = async () => {
-    if (!user || !content.id || !progressReady) return;
+    if (readOnly || !user || !content.id || !progressReady) return;
     setBusy(true);
     try { await registerTrainingProgress(supabase, content.id, 0, null, true); setCompleted(true); setPercent(100); await refresh(); toast({ title:'Marcado como concluído' }); }
     catch(e) { toast({ title:'Não foi possível marcar como concluído', description:trainingErrorMessage(e), variant:'destructive' }); }
@@ -118,7 +118,7 @@ function TrainingMediaViewer({ content, progress, onClose }: ViewerProps) {
         onPause={e => { if (!e.currentTarget.ended) flush(e.currentTarget.currentTime, e.currentTarget.duration, false); }}
         onEnded={e => flush(e.currentTarget.currentTime, e.currentTarget.duration, true)} />
     : null;
-  const manualButton = <Button disabled={busy || completed || !progressReady} onClick={() => void finish()}><Check className="h-4 w-4 mr-2" />{completed ? 'Concluído' : busy ? 'Salvando…' : 'Marcar como concluído'}</Button>;
+  const manualButton = readOnly ? null : <Button disabled={busy || completed || !progressReady} onClick={() => void finish()}><Check className="h-4 w-4 mr-2" />{completed ? 'Concluído' : busy ? 'Salvando…' : 'Marcar como concluído'}</Button>;
   return <Dialog open onOpenChange={v => { if (!v && !busy) onClose(); }}><DialogContent className={isVideo ? 'training-video-dialog left-0 top-0 w-screen h-[100dvh] max-w-none translate-x-0 translate-y-0 flex flex-col gap-0 rounded-none sm:rounded-none border-0 p-0 [&>button]:hidden' : 'w-[calc(100%-2rem)] max-w-4xl max-h-[90vh] overflow-y-auto'}>
     <DialogHeader className={isVideo ? 'flex-row items-start justify-between gap-3 space-y-0 border-b border-border p-4 text-left shrink-0' : ''}>
       <div className="min-w-0 space-y-1"><DialogTitle className="break-words">{content.titulo}</DialogTitle><DialogDescription className={isVideo ? 'sr-only' : ''}>{content.descricao || 'Material de treinamento'}</DialogDescription></div>
@@ -126,7 +126,7 @@ function TrainingMediaViewer({ content, progress, onClose }: ViewerProps) {
     </DialogHeader>
     {loading ? <p className="text-sm text-muted-foreground p-4">Abrindo conteúdo…</p> : error ? <div role="alert" className="space-y-2 p-4"><p className="text-sm text-destructive">{error}</p><Button variant="outline" onClick={() => setAttempt(v => v+1)}>Tentar novamente</Button></div> : url && (isVideo ? <>
       <div className="training-video-stage min-h-0 flex-1 flex items-center justify-center">{player}</div>
-      {measured && <div className="shrink-0 space-y-1.5 border-t border-border px-4 py-3">
+      {measured && !readOnly && <div className="shrink-0 space-y-1.5 border-t border-border px-4 py-3">
         <TrainingProgressBar percent={percent} done={completed} className="h-2 rounded-full" />
         <p className="whitespace-nowrap text-xs tabular-nums text-muted-foreground">{percent}% assistido{completed ? ' · Concluído ✓' : ''}</p>
       </div>}
@@ -138,7 +138,7 @@ function TrainingMediaViewer({ content, progress, onClose }: ViewerProps) {
     </> : <div className="space-y-4">
       {content.tipo === 'arquivo' && pdf && <iframe title={content.titulo ?? 'PDF do treinamento'} src={url} className="w-full h-[55vh] border border-border rounded" />}
       {content.storage_path ? <Button variant="outline" onClick={() => void download()}><Download className="h-4 w-4 mr-2" />Baixar arquivo</Button> : <Button variant="outline" asChild><a href={url} target="_blank" rel="noopener noreferrer"><ExternalLink className="h-4 w-4 mr-2" />Abrir</a></Button>}
-      <div className="border-t border-border pt-4">{manualButton}</div>
+      {!readOnly && <div className="border-t border-border pt-4">{manualButton}</div>}
     </div>)}
   </DialogContent></Dialog>;
 }
