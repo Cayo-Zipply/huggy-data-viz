@@ -1,5 +1,7 @@
 # Project Architecture Rules
 
+- Farol's admin payment toggle uses a separate RPC query key in FarolPanel; never substitute pipeline totals for paid-base loading/errors or change other screens' shared metrics source.
+
 - Use useTeamMembers.visibleCloserNames (the ordered profile query in closerDropdown) for closer filter/assignment options, separately from historical owner lists, so visibility flags never remove legacy records from totals, dashboards, goals, rankings, or history.
 - ContractTab is the shared contract form and generation entry point; the backend check chooses the document model and controls readiness, while report-only payment validation stays in reportContract with unit tests.
 - Use DocumentoBadge for document classification in Kanban/detail headers and missingMeetingBasics for meeting-only validation so contract checks remain unchanged.

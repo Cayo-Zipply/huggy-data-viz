@@ -1,3 +1,6 @@
+# Farol — primeiro pagamento
+- [x] Chave admin persistida, consulta paga isolada e detalhes/avisos nos closers e tabela; 5 testes passaram e navegador controlado confirmou alternância, persistência e chave oculta para closer. Sessão real indisponível; valores reais não conferidos.
+
 # Corrida de Vendas
 - [x] Capa em /vendas, corrida em /vendas/corrida, modo TV sem menu, volta ao destino após login e item no menu. Testado com sessão simulada; token real do usuário (chamada sem k com resposta 200), Simulado e tela cheia não conferidos.
 

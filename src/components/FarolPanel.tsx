@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { consultaFarolPagos, detalhesPagamento, FAROL_PAGOS_STORAGE_KEY, usarBasePagos } from "@/lib/farolPagamentos";
 import { useNavigate } from "react-router-dom";
 import type { PipelineCard, PipelineGoal, Stage } from "./pipeline/types";
 import { formatBRL, getBusinessDays, getBusinessDaysPassed } from "./pipeline/types";
@@ -102,6 +104,10 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
   const [realizadoDrill, setRealizadoDrill] = useState<{ closer: string | null; label: string } | null>(null);
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set());
   const [showDetalhada, setShowDetalhada] = useState(false);
+  const [soPrimeiroPagamento, setSoPrimeiroPagamento] = useState(() => {
+    try { return localStorage.getItem(FAROL_PAGOS_STORAGE_KEY) === "true"; } catch { return false; }
+  });
+  const basePagos = usarBasePagos(isAdmin, soPrimeiroPagamento);
   const currentMonthStart = new Date(now.getFullYear(), now.getMonth(), 1);
 
   const monthKey = getMonthKey(selectedMonth);
@@ -109,8 +115,32 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
 
   // Fonte oficial das métricas do Farol: RPC do backend (mesmos números para
   // todos os usuários logados, independente do RLS aplicado ao pipe).
-  const timeQ = useFarolMetricasTime(monthKey);
-  const rpcRows: any[] | null = timeQ.isError ? null : (timeQ.data ?? null);
+  const timeQ = useFarolMetricasTime(monthKey, !basePagos);
+  const pagosConsulta = consultaFarolPagos(monthKey);
+  const pagosQ = useQuery({
+    queryKey: pagosConsulta.queryKey,
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc(pagosConsulta.rpc, pagosConsulta.params);
+      if (error) throw error;
+      return Array.isArray(data) ? data : [];
+    },
+    enabled: basePagos,
+    refetchOnMount: true,
+  });
+  // Na base paga nunca substituir uma resposta pendente/erro pelos contratos do pipe.
+  const rpcRows: any[] | null = basePagos ? (pagosQ.data ?? []) : (timeQ.isError ? null : (timeQ.data ?? null));
+  const pagamentosPorCloser = useMemo(() => new Map((basePagos ? pagosQ.data ?? [] : []).map((r: any) => [String(r.closer || "Sem responsável"), detalhesPagamento(r)])), [basePagos, pagosQ.data]);
+
+  const pagamentoDetalhe = (closer: string) => {
+    if (!basePagos) return null;
+    const entry = Array.from(pagamentosPorCloser.entries()).find(([name]) => canonical(name) === closer);
+    const detalhe = entry?.[1];
+    if (!detalhe) return null;
+    return <div className="mt-1 text-xs font-normal text-muted-foreground whitespace-normal">
+      <p>Fechado: {formatBRL(detalhe.faturamento_fechado)} ({detalhe.contratos_fechados}) · Em aberto: {formatBRL(detalhe.faturamento_em_aberto)} ({detalhe.contratos_em_aberto}) · Não pago: {formatBRL(detalhe.faturamento_nao_pago)} ({detalhe.contratos_nao_pagos})</p>
+      {detalhe.contratos_sem_dado > 0 && <p className="mt-1 flex items-center gap-1 text-destructive"><AlertTriangle className="h-3 w-3 shrink-0" />{detalhe.contratos_sem_dado} venda(s) sem dado de pagamento</p>}
+    </div>;
+  };
 
   // Fonte oficial das métricas de PRÉ-VENDAS (SDR): RPC `farol_metricas_sdr`.
   const sdrQ = useFarolMetricasSdr(monthKey);
@@ -331,7 +361,7 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
     // Fonte oficial: RPC `farol_metricas_time` — mesmos números para todos
     // os usuários logados. Se a RPC ainda não respondeu, cai no cálculo
     // legado a partir dos `cards` (que sofre RLS por closer).
-    if (rpcRows && rpcRows.length >= 0 && weekFilter === "all") {
+    if (rpcRows && rpcRows.length >= 0 && (basePagos || weekFilter === "all")) {
       const rows = rpcRows.map((r: any) => {
         const closer = canonical(String(r.closer || "Sem responsável"));
         const vendas = Number(r.contratos || 0);
@@ -357,7 +387,7 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
         const metaTicket = Number(r.meta_ticket_medio || 0);
         return { closer, vendas, realizado, meta, metaAteAlvo, projecao, falta, diferenca, pctMeta, atingTotal, conv, ticket, tktProjetado, contratos, rr, convExata, metaContratos, metaConv, metaTicket, unassigned: 0 };
       });
-      return rows.filter(r => r.meta > 0 || r.realizado > 0 || r.vendas > 0 || r.contratos > 0);
+      return rows.filter((r, i) => r.meta > 0 || r.realizado > 0 || r.vendas > 0 || r.contratos > 0 || (basePagos && Object.values(detalhesPagamento(rpcRows[i])).some(v => v > 0)));
     }
 
     const rows = closerRows
@@ -405,7 +435,7 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
       });
     }
     return rows;
-  }, [rpcRows, weekFilter, closerRows, contratosMes, reunioesRealizadas, goals, monthKey, passedBD, ratio, fatorPace, canonical]);
+  }, [rpcRows, basePagos, weekFilter, closerRows, contratosMes, reunioesRealizadas, goals, monthKey, passedBD, ratio, fatorPace, canonical]);
 
   const inboundTotal = useMemo(() => {
     const vendas = inboundData.reduce((s, d) => s + d.vendas, 0);
@@ -663,6 +693,7 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
       <div className="flex items-start justify-between flex-wrap gap-4">
         <div>
           <h1 className="text-3xl font-bold text-foreground tracking-tight">Farol</h1>
+          {basePagos && <span className="mt-2 inline-flex rounded-md border border-border bg-muted px-2 py-1 text-xs font-medium text-foreground">Base: 1º pagamento</span>}
           <p className="text-sm text-muted-foreground mt-1 capitalize">
             {monthLabel} — {passedBD}/{totalBD} dias úteis até {dataAlvoLabel}
           </p>
@@ -704,7 +735,16 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
               </button>
             )}
           </div>
+          <div className="flex items-center gap-2 flex-wrap">
           <MesSelect value={selectedMonth} months={months} onChange={setSelectedMonth} />
+          {isAdmin && <label className="flex items-center gap-2 text-xs text-foreground" htmlFor="farol-primeiro-pagamento">
+            <Switch id="farol-primeiro-pagamento" checked={basePagos} onCheckedChange={checked => {
+              setSoPrimeiroPagamento(checked);
+              try { localStorage.setItem(FAROL_PAGOS_STORAGE_KEY, String(checked)); } catch {}
+            }} />
+            Só quem pagou o 1º pagamento
+          </label>}
+          </div>
           <select
             value={weekFilter}
             onChange={e => setWeekFilter(e.target.value)}
@@ -719,6 +759,8 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
         </div>
       </div>
 
+      {basePagos && pagosQ.isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar a base de 1º pagamento.</p>}
+      {basePagos && pagosQ.isFetching && <p role="status" className="text-xs text-muted-foreground">Atualizando base de 1º pagamento…</p>}
       {!isToday && (
         <div className="rounded-lg border border-primary/30 bg-primary/5 px-4 py-2 text-xs text-foreground">
           📅 Visualizando projeção até <strong>{dataAlvo.toLocaleDateString("pt-BR")}</strong>. Os números abaixo mostram quanto você precisa ter atingido até essa data para estar em pace.
@@ -773,6 +815,7 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
               <div className="rounded-xl border border-border bg-card divide-y divide-border">
                 {closersVis.length === 0 && <p className="p-6 text-sm text-center text-muted-foreground">Sem dados no período.</p>}
                 {closersVis.map(d => (
+                  <div key={d.closer}>
                   <RitmoRow
                     key={d.closer}
                     name={d.closer}
@@ -786,6 +829,8 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
                       { label: "Ticket", value: <>{fmtBRL0(d.ticket)}<span className="text-muted-foreground"> / {d.metaTicket ? fmtBRL0(d.metaTicket) : "—"}</span></> },
                     ]}
                   />
+                  {basePagos && <div className="px-4 pb-4">{pagamentoDetalhe(d.closer)}</div>}
+                  </div>
                 ))}
               </div>
             </div>
@@ -874,6 +919,7 @@ export function FarolPanel({ cards, goals, onSaveGoal, onRefresh }: Props) {
                   ) : (
                     formatBRL(d.realizado)
                   )}
+                  {pagamentoDetalhe(d.closer)}
                 </TableCell>
                 <TableCell className="text-xs text-right">{formatBRL(d.meta)}</TableCell>
                 <TableCell className="text-xs text-right text-muted-foreground">{formatBRL(d.metaAteAlvo)}</TableCell>
