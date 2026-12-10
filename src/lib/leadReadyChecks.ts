@@ -30,8 +30,23 @@ export function missingLeadBasics(lead: LeadCheckable, requireState = true): str
 }
 
 /** Somente reuniões dispensam endereço para leads classificados como CPF. */
-export function missingMeetingBasics(lead: LeadCheckable): string[] {
-  return missingLeadBasics(lead, lead.tipo_documento !== "cpf");
+export function missingMeetingBasics(lead: LeadCheckable, dispensaEmail = false): string[] {
+  const missing = missingLeadBasics(lead, lead.tipo_documento !== "cpf");
+  return dispensaEmail ? missing.filter((m) => m !== "E-mail") : missing;
+}
+
+/**
+ * A regra de quem dispensa e-mail para marcar reunião vive no banco
+ * (RPC lead_dispensa_email_reuniao). Só `true` explícito dispensa; erro ou
+ * qualquer outro retorno mantém o e-mail obrigatório.
+ */
+export async function fetchDispensaEmailReuniao(client: any, leadId: string): Promise<boolean> {
+  try {
+    const { data, error } = await client.rpc("lead_dispensa_email_reuniao", { p_lead_id: leadId });
+    return !error && data === true;
+  } catch {
+    return false;
+  }
 }
 
 export function buildMissingMessage(prefix: string, missing: string[]): string {

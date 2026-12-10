@@ -5,6 +5,7 @@ import { DEFAULT_DEAL_VALUE, STAGE_CONFIG, AUTO_TASKS, addDays } from "./types";
 import { supabase } from "@/lib/supabaseExternal";
 import { notifySlackGanho } from "@/lib/notifySlackGanho";
 import { readCache, writeCache } from "@/lib/persistCache";
+import { fetchDispensaEmailReuniao } from "@/lib/leadReadyChecks";
 
 const sbExt = supabase as any;
 
@@ -767,7 +768,8 @@ export function usePipelineData(actorName: string) {
       if (!card.nome || !card.nome.trim()) faltando.push("Nome");
       if (!(card as any).empresa) faltando.push("Nome da empresa");
       if (!card.owner) faltando.push("Closer responsável");
-      if (!card.email) faltando.push("E-mail");
+      // Regra de dispensa de e-mail é do banco; só consulta quando o e-mail falta.
+      if (!card.email && !(await fetchDispensaEmailReuniao(sbExt, card.id))) faltando.push("E-mail");
       if (card.valor_divida == null || Number(card.valor_divida) <= 0) faltando.push("Valor da dívida");
       if (faltando.length) {
         toast.error(`Não é possível marcar reunião. Faltando: ${faltando.join(", ")}.`);

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Calendar, Copy, ExternalLink, Loader2, MessageSquare, Plus, Trash2, Video, X } from "lucide-react";
 import { buildReuniaoMessage } from "@/lib/reuniaoMessage";
-import { missingMeetingBasics } from "@/lib/leadReadyChecks";
+import { fetchDispensaEmailReuniao, missingMeetingBasics } from "@/lib/leadReadyChecks";
+import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabaseExternal";
 import { toast } from "sonner";
 import type { PipelineCard } from "./types";
@@ -72,6 +73,12 @@ export function AgendarReuniaoDialog({ card, open, onOpenChange, onCreated }: Pr
   const { user, profile } = useAuth();
   const userNome = profile?.nome ?? user?.email?.split("@")[0] ?? "Usuário";
   const userId = user?.id ?? "";
+  const dispensaQ = useQuery({
+    queryKey: ["lead-dispensa-email", card?.id],
+    queryFn: () => fetchDispensaEmailReuniao(supabase, card!.id),
+    enabled: open && !!card?.id,
+  });
+  const dispensaEmail = dispensaQ.data === true;
 
   useEffect(() => {
     if (open && card) {
@@ -120,12 +127,12 @@ export function AgendarReuniaoDialog({ card, open, onOpenChange, onCreated }: Pr
   const removerExtra = (e: string) => setExtras(extras.filter(x => x !== e));
 
   const criar = async () => {
-    const faltando = missingMeetingBasics(card);
+    const faltando = missingMeetingBasics(card, dispensaEmail);
     if (faltando.length) {
       toast.error(`Para agendar a reunião, preencha: ${faltando.join(", ")}.`);
       return;
     }
-    if (!leadEmailValido) {
+    if (!leadEmailValido && !dispensaEmail) {
       toast.error("Lead sem e-mail válido — adicione no card antes de agendar.");
       return;
     }
@@ -270,6 +277,8 @@ export function AgendarReuniaoDialog({ card, open, onOpenChange, onCreated }: Pr
                     <span>{card.email}</span>
                     <span className="text-[10px] text-muted-foreground">lead</span>
                   </div>
+                ) : dispensaEmail ? (
+                  <p className="text-xs text-muted-foreground px-1">Lead sem e-mail — o convite do Google Agenda não será enviado ao cliente; a confirmação segue pelo WhatsApp.</p>
                 ) : (
                   <p className="text-xs text-amber-400 px-1">Lead sem e-mail cadastrado — adicione o e-mail no card antes de agendar.</p>
                 )}
