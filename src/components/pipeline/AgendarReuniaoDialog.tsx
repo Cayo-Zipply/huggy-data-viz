@@ -319,7 +319,7 @@ export function AgendarReuniaoDialog({ card, open, onOpenChange, onCreated }: Pr
                 className="flex-1 py-2 bg-muted text-foreground rounded-md text-sm hover:bg-muted/80 disabled:opacity-50">
                 Cancelar
               </button>
-              <button onClick={criar} disabled={loading || !leadEmailValido}
+              <button onClick={criar} disabled={loading || (!leadEmailValido && !dispensaEmail)}
                 className="flex-1 py-2 bg-primary text-primary-foreground rounded-md text-sm hover:bg-primary/90 disabled:opacity-50 flex items-center justify-center gap-2">
                 {loading ? <Loader2 size={14} className="animate-spin" /> : <Calendar size={14} />}
                 Criar reunião
