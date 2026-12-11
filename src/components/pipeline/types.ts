@@ -57,6 +57,9 @@ export interface PipelineCard {
   valor_relatorio?: number | null;
   forma_pagamento_relatorio?: "pix" | "cartao" | null;
   parcelas_relatorio?: number | null;
+  condicao_pagamento?: "imediato" | "agendado" | null;
+  data_pagamento_combinada?: string | null;
+  observacao_pagamento?: string | null;
   pqa_onboarding_status?: string | null;
   representante_nome: string | null;
   representante_cpf: string | null;

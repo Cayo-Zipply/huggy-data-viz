@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { FileText, Download, Loader2, RefreshCw, FileSignature, ExternalLink, MessageCircle, Eye, Plus, Trash2, Copy, Send, CheckCircle2, AlertTriangle, ShieldCheck, ShieldAlert, ShieldX, Shield, XCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { contractModality, reportDeadline, reportErrors, reportPaymentFields, type ContractModality, type ReportPayment } from "@/lib/reportContract";
+import { contractModality, reportDeadline, reportErrors, reportPaymentFields, type ContractModality, type ReportPayment, paymentCondition, paymentConditionFields, paymentConditionError, todaySaoPaulo, OBS_PAGAMENTO_MAX, type PaymentCondition } from "@/lib/reportContract";
 import { ZapsignHistory } from "./ZapsignHistory";
 
 type CnpjAdicional = {
@@ -99,6 +99,7 @@ async function parseEdgeFunctionError(error: any, fallback: string): Promise<str
   } catch { /* ignore */ }
 
   if (parsed?.template_ausente && parsed?.error) return parsed.error;
+  if (parsed?.clausula_pagamento_nao_encontrada && parsed?.error) return parsed.error;
   if (parsed?.error) {
     let msg = parsed.error as string;
     if (Array.isArray(parsed.missing) && parsed.missing.length) {
@@ -126,7 +127,7 @@ async function parseMissingFromError(error: any): Promise<{ faltando: MissingIte
     } else if (ctx?.body && typeof ctx.body === "object") {
       parsed = ctx.body;
     }
-    if (parsed?.template_ausente) return null;
+    if (parsed?.template_ausente || parsed?.clausula_pagamento_nao_encontrada) return null;
     if ((parsed?.missing_labels && Array.isArray(parsed.missing_labels)) || Array.isArray(parsed?.missing)) {
       const rawMissing = Array.isArray(parsed.missing_labels) ? parsed.missing_labels : parsed.missing;
       const faltando: MissingItem[] = rawMissing.map((x: any) =>
@@ -168,6 +169,15 @@ export function ContractTab({ card, onUpdate, onNavigateToDados }: Props) {
   const [valorRelatorio, setValorRelatorio] = useState<number | null>(card.valor_relatorio ?? null);
   const [pagamentoRelatorio, setPagamentoRelatorio] = useState<ReportPayment | "">(card.forma_pagamento_relatorio ?? "");
   const [parcelasRelatorio, setParcelasRelatorio] = useState<number | null>(card.parcelas_relatorio ?? null);
+  const [condicaoPagamento, setCondicaoPagamento] = useState<PaymentCondition>(() => paymentCondition(card.condicao_pagamento));
+  const [dataPagamento, setDataPagamento] = useState<string>(card.data_pagamento_combinada ?? "");
+  const [obsPagamento, setObsPagamento] = useState<string>(card.observacao_pagamento ?? "");
+  const erroCondicaoPagamento = isReport ? paymentConditionError(condicaoPagamento, dataPagamento) : null;
+  useEffect(() => {
+    setCondicaoPagamento(paymentCondition(card.condicao_pagamento));
+    setDataPagamento(card.data_pagamento_combinada ?? "");
+    setObsPagamento(card.observacao_pagamento ?? "");
+  }, [card.id, card.condicao_pagamento, card.data_pagamento_combinada, card.observacao_pagamento]);
   const [checkResult, setCheckResult] = useState<any>(null);
   const [checking, setChecking] = useState(false);
   const [placeholderWarning, setPlaceholderWarning] = useState<string[]>([]);
@@ -586,7 +596,7 @@ export function ContractTab({ card, onUpdate, onNavigateToDados }: Props) {
       if (!form.cnpj.trim()) errs.push("CNPJ");
       if (!form.representante_nome.trim()) errs.push("Nome do Representante");
       if (!form.representante_cpf.trim()) errs.push("CPF do Representante");
-      return [...errs, ...reportErrors(valorRelatorio, pagamentoRelatorio, parcelasRelatorio)];
+      return [...errs, ...reportErrors(valorRelatorio, pagamentoRelatorio, parcelasRelatorio), ...(erroCondicaoPagamento ? ["Data combinada para o pagamento"] : [])];
     }
     if (!tipo) errs.push("Tipo de contrato");
     if (isCNPJType && !form.empresa.trim()) errs.push("Nome da Empresa");
@@ -634,7 +644,7 @@ export function ContractTab({ card, onUpdate, onNavigateToDados }: Props) {
     const updates: Partial<CardType> & Record<string, any> = {
       ...(!isReport ? { tipo_contrato: tipo as ContractType || null } : {}),
       modalidade_contrato: modalidade,
-      ...(isReport ? reportPaymentFields(valorRelatorio, pagamentoRelatorio, parcelasRelatorio) : {}),
+      ...(isReport ? { ...reportPaymentFields(valorRelatorio, pagamentoRelatorio, parcelasRelatorio), ...paymentConditionFields(condicaoPagamento, dataPagamento, obsPagamento) } : {}),
       empresa: form.empresa || null,
       cnpj: form.cnpj || null,
       representante_nome: form.representante_nome || null,
@@ -1421,6 +1431,32 @@ ${signLink}`;
                   {Array.from({ length: 10 }, (_, i) => i + 1).map(n => <option key={n} value={n}>{n}x</option>)}
                 </select>
               </div>}
+              <p className="text-xs text-muted-foreground">Condição de pagamento *</p>
+              <RadioGroup value={condicaoPagamento} onValueChange={value => {
+                const next = value as PaymentCondition;
+                setCondicaoPagamento(next);
+                if (next === "imediato") { setDataPagamento(""); setObsPagamento(""); }
+              }} className="space-y-2">
+                <label className="flex items-start gap-2 text-sm">
+                  <RadioGroupItem value="imediato" className="mt-0.5" />
+                  <span>Pagamento imediato (padrão)<span className="block text-xs text-muted-foreground">O pagamento é feito após a comunicação de conclusão do relatório e antes da reunião de apresentação.</span></span>
+                </label>
+                <label className="flex items-start gap-2 text-sm">
+                  <RadioGroupItem value="agendado" className="mt-0.5" />
+                  <span>Pagamento agendado<span className="block text-xs text-muted-foreground">O pagamento é feito na data combinada e, em qualquer caso, antes da reunião de apresentação.</span></span>
+                </label>
+              </RadioGroup>
+              {condicaoPagamento === "agendado" && <>
+                <div>
+                  <label htmlFor="data-pagamento-combinada" className="text-xs text-muted-foreground">Data combinada para o pagamento *</label>
+                  <input id="data-pagamento-combinada" type="date" min={todaySaoPaulo()} value={dataPagamento} onChange={e => setDataPagamento(e.target.value)} className={inputClass("Data combinada para o pagamento")} />
+                </div>
+                <div>
+                  <label htmlFor="observacao-pagamento" className="text-xs text-muted-foreground">Observação sobre o pagamento</label>
+                  <textarea id="observacao-pagamento" rows={2} maxLength={OBS_PAGAMENTO_MAX} value={obsPagamento} onChange={e => setObsPagamento(e.target.value.slice(0, OBS_PAGAMENTO_MAX))} className={inputClass("Observação sobre o pagamento")} />
+                  <p className="text-xs text-muted-foreground mt-1">Não entra no termo. Vai para o financeiro e para o PQA Gestão.</p>
+                </div>
+              </>}
               <div>
                 <label className="text-xs text-muted-foreground">Prazo de entrega (dias úteis) *</label>
                 <input type="number" min={1} max={20} value={form.prazo_entrega_relatorios} onChange={e => updateField("prazo_entrega_relatorios", e.target.value)} className={inputClass("Prazo Entrega Relatórios")} />
@@ -1472,6 +1508,14 @@ ${signLink}`;
               </p>
             )}
 
+            {erroCondicaoPagamento && <p className="text-xs text-destructive">{erroCondicaoPagamento}</p>}
+            {isReport && checkResult && (checkResult.contratante_nome || checkResult.representante_nome || checkResult.condicao_pagamento_texto) && (
+              <div className="text-xs text-foreground bg-muted/30 rounded-lg p-3 border border-border/50 space-y-1">
+                {checkResult.contratante_nome && <p><span className="text-muted-foreground">Contratante no termo:</span> {checkResult.contratante_nome}</p>}
+                {checkResult.representante_nome && <p><span className="text-muted-foreground">Sócio coobrigado no termo:</span> {checkResult.representante_nome}</p>}
+                {checkResult.condicao_pagamento_texto && <p>{checkResult.condicao_pagamento_texto}</p>}
+              </div>
+            )}
             {checking && <p className="text-xs text-muted-foreground">Verificando contrato…</p>}
             {checkResult?.aviso && <p className="text-xs text-warning">{checkResult.aviso}</p>}
             {checkResult?.faltando?.length > 0 && <ul className="text-xs text-destructive space-y-1">{checkResult.faltando.map((item: MissingItem) => <li key={item.campo}>{item.label}</li>)}</ul>}

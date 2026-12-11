@@ -17,6 +17,34 @@ export function reportPaymentFields(value: number | null, payment: ReportPayment
   };
 }
 
+export type PaymentCondition = "imediato" | "agendado";
+export const DATA_PAGAMENTO_FALTANDO = "Informe a data combinada para o pagamento";
+export const OBS_PAGAMENTO_MAX = 300;
+
+/** Campo vazio (leads antigos) vale como pagamento imediato. */
+export function paymentCondition(value?: string | null): PaymentCondition {
+  return value === "agendado" ? "agendado" : "imediato";
+}
+
+/** Hoje em São Paulo, AAAA-MM-DD (mínimo do seletor de data). */
+export function todaySaoPaulo(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo", year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
+}
+
+/** Imediato limpa data e observação; agendado grava a data sem hora. */
+export function paymentConditionFields(condition: PaymentCondition, date: string, note: string) {
+  if (condition !== "agendado") return { condicao_pagamento: "imediato" as const, data_pagamento_combinada: null, observacao_pagamento: null };
+  return {
+    condicao_pagamento: "agendado" as const,
+    data_pagamento_combinada: date ? date.slice(0, 10) : null,
+    observacao_pagamento: note.trim() ? note.trim().slice(0, OBS_PAGAMENTO_MAX) : null,
+  };
+}
+
+export function paymentConditionError(condition: PaymentCondition, date: string): string | null {
+  return condition === "agendado" && !/^\d{4}-\d{2}-\d{2}/.test(date || "") ? DATA_PAGAMENTO_FALTANDO : null;
+}
+
 export function reportErrors(value: number | null, payment: ReportPayment | "", installments: number | null): string[] {
   const errors: string[] = [];
   if (value == null || !Number.isFinite(value) || value <= 0) errors.push("Valor do relatório");

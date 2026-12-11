@@ -104,6 +104,9 @@ function dbRowToCard(row: any, history: StageChange[]): PipelineCard {
     valor_relatorio: row.valor_relatorio != null ? Number(row.valor_relatorio) : null,
     forma_pagamento_relatorio: row.forma_pagamento_relatorio ?? null,
     parcelas_relatorio: row.parcelas_relatorio != null ? Number(row.parcelas_relatorio) : null,
+    condicao_pagamento: row.condicao_pagamento ?? null,
+    data_pagamento_combinada: row.data_pagamento_combinada ? String(row.data_pagamento_combinada).slice(0, 10) : null,
+    observacao_pagamento: row.observacao_pagamento ?? null,
     pqa_onboarding_status: row.pqa_onboarding_status ?? null,
     representante_nome: row.representante_nome || null,
     representante_cpf: row.representante_cpf || null,
@@ -712,6 +715,9 @@ export function usePipelineData(actorName: string) {
     if (updates.valor_relatorio !== undefined) dbUpdates.valor_relatorio = updates.valor_relatorio;
     if (updates.forma_pagamento_relatorio !== undefined) dbUpdates.forma_pagamento_relatorio = updates.forma_pagamento_relatorio;
     if (updates.parcelas_relatorio !== undefined) dbUpdates.parcelas_relatorio = updates.parcelas_relatorio;
+    if (updates.condicao_pagamento !== undefined) dbUpdates.condicao_pagamento = updates.condicao_pagamento;
+    if (updates.data_pagamento_combinada !== undefined) dbUpdates.data_pagamento_combinada = updates.data_pagamento_combinada;
+    if (updates.observacao_pagamento !== undefined) dbUpdates.observacao_pagamento = updates.observacao_pagamento;
     if (updates.representante_nome !== undefined) dbUpdates.representante_nome = updates.representante_nome;
     if (updates.representante_cpf !== undefined) dbUpdates.representante_cpf = updates.representante_cpf;
     if (updates.valor_mensalidade !== undefined) dbUpdates.valor_mensalidade = updates.valor_mensalidade;
