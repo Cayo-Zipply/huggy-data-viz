@@ -46,7 +46,7 @@ export default function CorridaCapa() {
             textShadow: "0 2px 8px rgba(0,0,0,.85), 0 0 2px rgba(0,0,0,.9)",
           }}
         >
-          02/12 ATÉ 18/12 · Quem vende mais vai na frente
+          01 A 31/12 · Quem chega primeiro a 100% da meta vence
         </p>
         <Link
           to="/vendas/corrida"
