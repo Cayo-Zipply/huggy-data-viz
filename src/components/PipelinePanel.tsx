@@ -15,7 +15,7 @@ import { usePipelineData, fetchLeadFull, upsertLeadRow, leadRowToCard } from "./
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { StageColumn } from "./pipeline/StageColumn";
-import { PipelineFiltersBar, applyFilters, exportCSV, defaultFilters, type FilterState } from "./pipeline/PipelineFilters";
+import { PipelineFiltersBar, applyFilters, exportCSV, defaultFilters, origensFromCards, type FilterState, type OrigemOption } from "./pipeline/PipelineFilters";
 import { TasksPanel } from "./pipeline/TasksPanel";
 import { CRMDashboard } from "./pipeline/CRMDashboard";
 import { GoalsPanel } from "./pipeline/GoalsPanel";
@@ -216,6 +216,22 @@ export function PipelinePanel() {
   }, [cards.length]);
 
   const showAllOwners = isAdmin && activeUser === "all";
+
+  // Origens reais para o filtro "Origem do lead" (lista e contagem vêm do banco).
+  const origensQ = useQuery({
+    queryKey: ["origens-lead"],
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+    queryFn: async (): Promise<OrigemOption[]> => {
+      const { data, error } = await (sbExt as any).rpc("farol_origens_lead");
+      if (error) throw error;
+      return ((data ?? []) as any[]).map(r => ({ origem: String(r.origem), qtd: Number(r.qtd) || 0 }));
+    },
+  });
+  const origemOptions = useMemo(
+    () => origensQ.data ?? (origensQ.isError ? origensFromCards(cards) : []),
+    [origensQ.data, origensQ.isError, cards],
+  );
 
   const visibleCards = useMemo(() => {
     let filtered = cards;
@@ -762,7 +778,7 @@ export function PipelinePanel() {
           </div>
           {subTab === "kanban" && (
             <div className="border-t border-border/60 pt-3">
-              <PipelineFiltersBar filters={filters} onChange={setFilters} closerOptions={visibleCloserNames} />
+              <PipelineFiltersBar filters={filters} onChange={setFilters} closerOptions={visibleCloserNames} origemOptions={origemOptions} />
             </div>
           )}
           <HorariosDialog open={showHorarios} onOpenChange={setShowHorarios} />

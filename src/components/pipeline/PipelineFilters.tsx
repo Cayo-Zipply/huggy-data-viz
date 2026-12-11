@@ -27,6 +27,27 @@ export interface FilterState {
   statusList?: LeadStatus[];
   /** Seleção múltipla de documento; vazio = usa `tipoDocumento`. */
   tiposDocumento?: TipoDocumentoFiltro[];
+  /** Origens marcadas (valores de leads.origem; "Sem origem" = nula/vazia); vazio = todas. */
+  origens?: string[];
+}
+
+export const SEM_ORIGEM = "Sem origem";
+export interface OrigemOption { origem: string; qtd: number }
+
+/** Mesmo agrupamento da RPC farol_origens_lead: sem espaços nas pontas; nula/vazia vira "Sem origem". */
+export function origemKey(origem: string | null | undefined): string {
+  return (origem ?? "").trim() || SEM_ORIGEM;
+}
+
+/** Reserva quando a RPC não responde: mesma regra, contando os leads já carregados. */
+export function origensFromCards(cards: Pick<PipelineCard, "origem">[]): OrigemOption[] {
+  const map = new Map<string, number>();
+  for (const c of cards) {
+    if (c.origem && /^teste/i.test(c.origem)) continue;
+    const k = origemKey(c.origem);
+    map.set(k, (map.get(k) ?? 0) + 1);
+  }
+  return [...map.entries()].map(([origem, qtd]) => ({ origem, qtd })).sort((a, b) => b.qtd - a.qtd);
 }
 
 export type TipoDocumentoFiltro = "cpf" | "cnpj" | "nenhum";
@@ -125,6 +146,7 @@ export function applyFilters(cards: PipelineCard[], f: FilterState): PipelineCar
     if (f.stages.length > 0 && !f.stages.includes(c.stage)) return false;
     if (f.staleDays != null && daysDiff(c.stage_changed_at) < f.staleDays) return false;
     if (f.apenasFimDeSemana && !c.fim_de_semana) return false;
+    if (f.origens?.length && !f.origens.includes(origemKey(c.origem))) return false;
     if (documentos.length > 0 && !documentos.some(d => (d === "nenhum" ? !c.tipo_documento : c.tipo_documento === d))) return false;
     return true;
   });
@@ -183,6 +205,7 @@ interface Props {
   filters: FilterState;
   onChange: (f: FilterState) => void;
   closerOptions?: string[];
+  origemOptions?: OrigemOption[];
 }
 
 interface Option { value: string; label: string }
@@ -197,7 +220,6 @@ const DOCUMENTO_OPTIONS: Option[] = [
   { value: "cpf", label: "CPF" },
   { value: "nenhum", label: "Sem doc" },
 ];
-const ORIGEM_OPTIONS: Option[] = [{ value: "fds", label: "Fim de semana (FDS)" }];
 const STAGE_OPTIONS: Option[] = STAGE_ORDER.map(s => ({ value: s, label: STAGE_CONFIG[s].label }));
 
 function optionLabel(options: Option[], value: string) {
@@ -272,7 +294,44 @@ function MultiFilter({ label, options, selected, onChange }: { label: string; op
   );
 }
 
-export function PipelineFiltersBar({ filters, onChange, closerOptions = [] }: Props) {
+function OrigemFilter({ options, origens, fds, onChange }: { options: OrigemOption[]; origens: string[]; fds: boolean; onChange: (origens: string[], fds: boolean) => void }) {
+  const total = origens.length + (fds ? 1 : 0);
+  const summary = total === 0 ? null
+    : total > 1 ? `Origem (${total})`
+    : origens.length === 1 ? `Origem: ${origens[0]}`
+    : "Origem do lead · Fim de semana (FDS)";
+  // Origem marcada que saiu da lista continua visível para poder ser desmarcada.
+  const shown = [...options, ...origens.filter(o => !options.some(x => x.origem === o)).map(origem => ({ origem, qtd: 0 }))];
+  const toggle = (o: string) => onChange(origens.includes(o) ? origens.filter(v => v !== o) : [...origens, o], fds);
+  const sectionTitle = "px-2 pb-1 pt-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground";
+
+  return (
+    <FilterButton label="Origem do lead" summary={summary}>
+      <div className="max-h-72 overflow-y-auto p-1">
+        <p className={sectionTitle}>Origem</p>
+        {shown.length === 0 && <p className="px-2 py-1.5 text-xs text-muted-foreground">Nenhuma origem encontrada.</p>}
+        {shown.map(o => (
+          <label key={o.origem} className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-foreground hover:bg-muted/60">
+            <Checkbox checked={origens.includes(o.origem)} onCheckedChange={() => toggle(o.origem)} />
+            <span className="min-w-0 flex-1 truncate">{o.origem}</span>
+            <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{o.qtd.toLocaleString("pt-BR")}</span>
+          </label>
+        ))}
+        <p className={cn(sectionTitle, "mt-1 border-t border-border pt-3")}>Outros</p>
+        <label className="flex cursor-pointer items-center gap-2 rounded px-2 py-1.5 text-sm text-foreground hover:bg-muted/60">
+          <Checkbox checked={fds} onCheckedChange={() => onChange(origens, !fds)} />
+          <span className="truncate">Fim de semana (FDS)</span>
+        </label>
+      </div>
+      <div className="flex items-center justify-between border-t border-border px-3 py-2 text-xs">
+        <button type="button" className="font-medium text-primary hover:underline" onClick={() => onChange(shown.map(o => o.origem), true)}>Selecionar todos</button>
+        <button type="button" className="text-muted-foreground hover:text-foreground disabled:opacity-40" disabled={total === 0} onClick={() => onChange([], false)}>Limpar</button>
+      </div>
+    </FilterButton>
+  );
+}
+
+export function PipelineFiltersBar({ filters, onChange, closerOptions = [], origemOptions = [] }: Props) {
   const [presetOpen, setPresetOpen] = useState(false);
   const [customDate, setCustomDate] = useState(false);
   const [calFromOpen, setCalFromOpen] = useState(false);
@@ -299,6 +358,7 @@ export function PipelineFiltersBar({ filters, onChange, closerOptions = [] }: Pr
     ...filters.stages.map(s => ({ key: `stage-${s}`, label: optionLabel(STAGE_OPTIONS, s), remove: () => onChange({ ...filters, stages: filters.stages.filter(x => x !== s) }) })),
     ...statuses.map(s => ({ key: `status-${s}`, label: optionLabel(STATUS_OPTIONS, s), remove: () => setStatuses(statuses.filter(x => x !== s)) })),
     ...documentos.map(d => ({ key: `doc-${d}`, label: optionLabel(DOCUMENTO_OPTIONS, d), remove: () => setDocumentos(documentos.filter(x => x !== d)) })),
+    ...(filters.origens ?? []).map(o => ({ key: `origem-${o}`, label: `Origem: ${o}`, remove: () => onChange({ ...filters, origens: (filters.origens ?? []).filter(x => x !== o) }) })),
     ...(filters.apenasFimDeSemana ? [{ key: "fds", label: "FDS", remove: () => onChange({ ...filters, apenasFimDeSemana: false }) }] : []),
     ...(filters.reuniaoRealizadaMonth ? [{ key: "reuniao", label: `Reunião realizada · ${monthLabel(filters.reuniaoRealizadaMonth)}`, remove: () => onChange({ ...filters, reuniaoRealizadaMonth: "" }) }] : []),
     ...(filters.staleDays != null ? [{ key: "parados", label: `Parados · +${filters.staleDays} dias`, remove: () => onChange({ ...filters, staleDays: null }) }] : []),
@@ -364,11 +424,11 @@ export function PipelineFiltersBar({ filters, onChange, closerOptions = [] }: Pr
         <MultiFilter label="Etapas" options={STAGE_OPTIONS} selected={filters.stages} onChange={stages => onChange({ ...filters, stages })} />
         <MultiFilter label="Status" options={STATUS_OPTIONS} selected={statuses} onChange={setStatuses} />
         <MultiFilter label="Documento" options={DOCUMENTO_OPTIONS} selected={documentos} onChange={setDocumentos} />
-        <MultiFilter
-          label="Origem do lead"
-          options={ORIGEM_OPTIONS}
-          selected={filters.apenasFimDeSemana ? ["fds"] : []}
-          onChange={next => onChange({ ...filters, apenasFimDeSemana: next.includes("fds") })}
+        <OrigemFilter
+          options={origemOptions}
+          origens={filters.origens ?? []}
+          fds={filters.apenasFimDeSemana}
+          onChange={(origens, apenasFimDeSemana) => onChange({ ...filters, origens, apenasFimDeSemana })}
         />
 
         <FilterButton
