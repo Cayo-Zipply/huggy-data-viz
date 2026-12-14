@@ -32,3 +32,5 @@
 - Whether a lead may book a meeting without e-mail comes only from the lead_dispensa_email_reuniao RPC via fetchDispensaEmailReuniao (true only; errors keep e-mail required); never compare creator id/name in the frontend, and contract checks ignore this waiver.
 
 - Marketing Custo/reunião reads only mkt_criativos_resumo totais.custo_reuniao for both selected and previous periods, with reunioes_realizadas_periodo as its subtitle; keep the funnel on reunioes_realizadas to preserve separate backend definitions.
+
+- Loss analysis (/perdas and the Dashboard "Motivos de Perda" card) reads only vw_perdas via usePerdas (date filtered server-side by the chosen base column, other filters client-side, 60s refetch, no realtime) and always uses its `motivo` column; filters live in the URL and filter/aggregation/CSV rules stay in perdas with unit tests. The loss modal writes the motive NAME to leads.motivo_perda (never category codes) and never writes data_perda, which the database fills.

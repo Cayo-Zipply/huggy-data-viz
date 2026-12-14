@@ -32,7 +32,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/contexts/AuthContext";
 import { useLabels } from "@/hooks/useLabels";
 import { useSlaRules } from "@/hooks/useSlaRules";
-import { useMotivosPerda } from "@/hooks/useMotivosPerda";
+import { useMotivosPerda, ehMotivoOutro, motivosAtivosOrdenados } from "@/hooks/useMotivosPerda";
 import { useLeadHistory } from "@/hooks/useLeadHistory";
 import { dedupeOwnerNames, sameOwner } from "@/lib/ownerNormalization";
 import { useDuplicateLeads } from "@/hooks/useDuplicateLeads";
@@ -593,28 +593,11 @@ export function PipelinePanel() {
   const confirmLoss = async () => {
     if (!lossPending?.motivo) return;
     const motivo = lossPending.motivo;
-    const detalhe = motivo === "Outro" ? lossPending.detalhe.trim() : "";
-    if (motivo === "Outro" && !detalhe) return;
+    const detalhe = ehMotivoOutro(motivo) ? lossPending.detalhe.trim() : "";
+    if (ehMotivoOutro(motivo) && !detalhe) return;
 
-    // Lookup catalog entry to derive category
-    const catalogItem = activeMotivos.find(m => m.nome === motivo);
-    const catRaw = (catalogItem?.categoria || (motivo === "Outro" ? "Outros" : "Outros")).toLowerCase();
-    const catMap: Record<string, string> = {
-      "preço": "preco", "preco": "preco",
-      "timing": "timing",
-      "concorrência": "concorrente", "concorrencia": "concorrente",
-      "qualificação": "sem_resposta", "qualificacao": "sem_resposta",
-      "outros": "outro", "outro": "outro",
-    };
-    const lossCategory = catMap[catRaw] || "outro";
-
-    markLost(lossPending.cardId, motivo, detalhe);
-
-    await updateCard(lossPending.cardId, {
-      loss_reason: detalhe || motivo,
-      loss_category: lossCategory as any,
-    } as any);
-
+    // Grava o NOME do motivo (nunca códigos como preco/timing); a data da perda é preenchida pelo banco.
+    await markLost(lossPending.cardId, motivo, detalhe);
 
     // Add history entry
     await addHistoryEntry({
@@ -1013,12 +996,12 @@ export function PipelinePanel() {
           <p className="text-sm text-muted-foreground">Selecione o motivo da perda deste lead.</p>
           <select
             value={lossPending?.motivo || ""}
-            onChange={e => setLossPending(prev => prev ? { ...prev, motivo: e.target.value, detalhe: e.target.value === "Outro" ? prev.detalhe : "" } : null)}
+            onChange={e => setLossPending(prev => prev ? { ...prev, motivo: e.target.value, detalhe: ehMotivoOutro(e.target.value) ? prev.detalhe : "" } : null)}
             className="w-full text-sm border border-border rounded-lg px-3 py-2 bg-background text-foreground"
           >
             <option value="">Selecione um motivo...</option>
             {Object.entries(
-              activeMotivos.reduce<Record<string, typeof activeMotivos>>((acc, m) => {
+              motivosAtivosOrdenados(activeMotivos).reduce<Record<string, typeof activeMotivos>>((acc, m) => {
                 (acc[m.categoria] ||= []).push(m);
                 return acc;
               }, {})
@@ -1029,9 +1012,9 @@ export function PipelinePanel() {
                 ))}
               </optgroup>
             ))}
-            <option value="Outro">Outro (descrever)</option>
+            {!activeMotivos.some(m => ehMotivoOutro(m.nome)) && <option value="Outro">Outro (descrever)</option>}
           </select>
-          {lossPending?.motivo === "Outro" && (
+          {ehMotivoOutro(lossPending?.motivo) && (
             <textarea
               value={lossPending?.detalhe || ""}
               onChange={e => setLossPending(prev => prev ? { ...prev, detalhe: e.target.value.slice(0, 500) } : null)}
@@ -1043,7 +1026,7 @@ export function PipelinePanel() {
           )}
           <DialogFooter>
             <Button variant="outline" onClick={() => setLossPending(null)}>Cancelar</Button>
-            <Button variant="destructive" onClick={confirmLoss} disabled={!lossPending?.motivo || (lossPending?.motivo === "Outro" && !lossPending?.detalhe.trim())}>Confirmar Perda</Button>
+            <Button variant="destructive" onClick={confirmLoss} disabled={!lossPending?.motivo || (ehMotivoOutro(lossPending?.motivo) && !lossPending?.detalhe.trim())}>Confirmar Perda</Button>
 
           </DialogFooter>
         </DialogContent>

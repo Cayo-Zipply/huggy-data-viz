@@ -11,6 +11,13 @@ export interface MotivoPerda {
   ordem: number;
 }
 
+/** Motivo de texto livre ("Outro", "Outro (texto livre)"...): pede a descrição. */
+export const ehMotivoOutro = (nome: string | null | undefined) => /^outro\b/i.test((nome ?? "").trim());
+
+/** Motivos ativos na ordem do cadastro (`ordem`). */
+export const motivosAtivosOrdenados = <T extends { ativo: boolean; ordem: number }>(motivos: T[]) =>
+  motivos.filter(m => m.ativo).sort((a, b) => (a.ordem ?? 0) - (b.ordem ?? 0));
+
 export function useMotivosPerda() {
   const [motivos, setMotivos] = useState<MotivoPerda[]>([]);
   const [loading, setLoading] = useState(true);

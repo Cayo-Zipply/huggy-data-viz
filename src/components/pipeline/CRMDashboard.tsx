@@ -12,6 +12,7 @@ import { useLabels } from "@/hooks/useLabels";
 import { MetricasTipoDocumentoCard } from "./MetricasTipoDocumentoCard";
 import { FechamentosPorFaixaDivida } from "./FechamentosPorFaixaDivida";
 import { CallStatsChart } from "./CallStatsChart";
+import { MotivosPerdaCard } from "@/components/perdas/MotivosPerdaCard";
 
 /** Formata BRL compacto: R$ 36,7 mil / R$ 1,2 mi — ideal para eixos e labels de barra */
 function formatBRLCompact(value: number): string {
@@ -270,16 +271,11 @@ export function CRMDashboard({ cards, activeUser, canViewAll, owners }: Props) {
     return closerStats.get(canonical(activeUser))?.reunioes ?? 0;
   }, [closerStats, showAll, activeUser, canonical]);
 
-  const lossData = useMemo(() => {
-    const counts: Record<string, number> = {};
-    perdidos.forEach(c => {
-      const k = (c.loss_reason || "").trim() || "Sem motivo";
-      counts[k] = (counts[k] || 0) + 1;
-    });
-    return Object.entries(counts)
-      .map(([name, value]) => ({ name, value }))
-      .sort((a, b) => b.value - a.value);
-  }, [perdidos]);
+  // Motivos de Perda vêm da view vw_perdas; aqui só o recorte do vendedor escolhido.
+  const filtroCloserPerdas = useMemo(
+    () => (showAll ? null : (nome: string | null) => canonical(nome || "") === canonical(activeUser)),
+    [showAll, canonical, activeUser],
+  );
 
   const timeData = useMemo(() => {
     return STAGE_ORDER.map(s => {
@@ -539,22 +535,7 @@ export function CRMDashboard({ cards, activeUser, canViewAll, owners }: Props) {
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {lossData.length > 0 && (
-          <div className="bg-card border border-border rounded-xl p-4">
-            <h4 className="text-sm font-semibold text-foreground mb-3">Motivos de Perda <span className="text-xs font-normal text-muted-foreground capitalize">· {curLabel}</span></h4>
-            <ResponsiveContainer width="100%" height={220}>
-              <BarChart data={lossData} layout="vertical" margin={{ left: 80, right: 40 }}>
-                <XAxis type="number" tick={{ fill: "hsl(215,20%,55%)", fontSize: 10 }} />
-                <YAxis type="category" dataKey="name" tick={{ fill: "hsl(var(--foreground))", fontSize: 11 }} width={75} />
-                <Tooltip contentStyle={{ background: "hsl(222,47%,9%)", border: "1px solid hsl(222,47%,16%)", borderRadius: 8, fontSize: 12, color: "hsl(210,40%,98%)" }} cursor={{ fill: "hsl(var(--muted))", opacity: 0.3 }} />
-                <Bar dataKey="value" radius={[0, 4, 4, 0]}>
-                  {lossData.map((_, i) => <Cell key={i} fill="hsl(0,72%,51%)" fillOpacity={0.7} />)}
-                  <LabelList dataKey="value" position="right" style={{ fill: "hsl(var(--foreground))", fontSize: 11, fontWeight: 600 }} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+        <MotivosPerdaCard mes={mesKey} mesLabel={curLabel} closer={filtroCloserPerdas} />
 
         <div className="bg-card border border-border rounded-xl p-4">
           <h4 className="text-sm font-semibold text-foreground mb-3">Tempo Médio por Etapa (dias) <span className="text-xs font-normal text-muted-foreground capitalize">· {curLabel}</span></h4>

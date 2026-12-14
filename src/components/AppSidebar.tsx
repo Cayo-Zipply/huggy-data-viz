@@ -28,7 +28,7 @@ import {
   Radio,
   Send,
   Megaphone,
-  Clock, PlayCircle, Headset } from "lucide-react";
+  Clock, PlayCircle, Headset, XOctagon } from "lucide-react";
 import { ChangePasswordDialog } from "@/components/ChangePasswordDialog";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/ThemeToggle";
@@ -59,6 +59,7 @@ const MENU_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "ANÁLISE",
     items: [
       { key: "/marketing", label: "Dashboard", icon: BarChart3, roles: ["admin"] },
+      { key: "/perdas", label: "Motivos de Perda", icon: XOctagon, roles: ["admin", "sdr", "closer"] },
       { key: "/campanhas", label: "Campanhas", icon: Megaphone, roles: ["admin"] },
       { key: "/criativos", label: "Criativos", icon: Images, roles: ["admin"] },
       { key: "/comparativo", label: "Comparativo", icon: GitCompare, roles: ["admin"] },

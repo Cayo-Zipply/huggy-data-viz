@@ -33,6 +33,7 @@ const CHUNKS: Record<string, () => Promise<unknown>> = {
   "/consolidado": () => import("@/components/ConsolidatedPanel"),
   "/ajuda": () => import("@/components/HelpPanel"),
   "/marketing": () => import("@/components/MarketingOverview"),
+  "/perdas": () => import("@/pages/Perdas"),
 };
 
 /** Prefetch no hover do menu: código da tela + dados principais. */
