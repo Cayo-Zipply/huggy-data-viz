@@ -92,6 +92,10 @@ export interface PipelineCard {
   debitos_respondido_em: string | null;
   debitos_respondido_por: string | null;
   tags: string[];
+  linkfy_codigo: string | null;
+  sdr_responsavel: string | null;
+  divida_linkfy: number | null;
+  linkfy_classificado_em: string | null;
 }
 
 export interface PipelineTask {

@@ -10,7 +10,7 @@ import {
 import { Document as DocxDocument, Packer, Paragraph as DocxParagraph, TextRun as DocxTextRun } from "docx";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { AgendarReuniaoDialog } from "./AgendarReuniaoDialog";
-import { DocumentoBadge } from "./DocumentoBadge";
+import { DocumentoBadge, OutboundBadge } from "./DocumentoBadge";
 import { EditarReuniaoDialog } from "./EditarReuniaoDialog";
 import { ReunioesAgendadasList } from "./ReunioesAgendadasList";
 import { InputMoedaBRL } from "@/components/ui/input-moeda-brl";
@@ -35,6 +35,7 @@ import { TarefaItem } from "./TarefaItem";
 import type { PipelineLabel } from "@/hooks/useLabels";
 import { CallButton } from "./CallButton";
 import { CallHistory } from "./CallHistory";
+import { ehOutbound } from "@/lib/ligacoes";
 import { EmailReviewModal } from "./EmailReviewModal";
 import { useEmailEnvios, type EmailTipo } from "@/hooks/useEmailEnvios";
 import { useOrigensLeads } from "@/hooks/useOrigensLeads";
@@ -459,6 +460,7 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
     { key: "tarefas", label: "Tarefas", icon: ListChecks },
     { key: "contrato", label: "Contrato", icon: FileSignature },
     { key: "anexo", label: "Anexo", icon: Paperclip },
+    { key: "chamadas", label: "Ligações", icon: Phone },
     ...(card.lead_status === "ganho" ? [{ key: "emails" as SectionKey, label: "E-mails", icon: Mail }] : []),
     ...(card.lead_status === "ganho" ? [{ key: "grupo_wpp" as SectionKey, label: "Grupo WPP", icon: MessageSquare }] : []),
   ];
@@ -520,6 +522,7 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
                       {card.nome}
                     </SheetTitle>
                     <DocumentoBadge tipo={card.tipo_documento} />
+                    <OutboundBadge card={card} />
                   </div>
                 )}
               </div>
@@ -753,6 +756,32 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
                   </div>
                 </div>
                 <Separator className="my-1" />
+                {/* Outbound (Linkfy): só leitura, não altera a dívida do card */}
+                {(ehOutbound(card) || card.sdr_responsavel || card.divida_linkfy != null) && (
+                  <>
+                    <div className="grid grid-cols-2 gap-3 py-2" data-testid="outbound-info">
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">SDR responsável (Outbound)</p>
+                        <p className="text-sm text-foreground truncate">{card.sdr_responsavel || "—"}</p>
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Dívida PGFN informada pelo Linkfy</p>
+                        <p className="text-sm text-foreground tabular-nums">{card.divida_linkfy != null ? formatBRL(card.divida_linkfy) : "—"}</p>
+                      </div>
+                      {(card.linkfy_codigo || card.linkfy_classificado_em) && (
+                        <p className="col-span-2 text-[11px] text-muted-foreground">
+                          {[
+                            card.linkfy_codigo ? `Código no Linkfy: ${card.linkfy_codigo}` : null,
+                            card.linkfy_classificado_em
+                              ? `Classificado em ${new Date(card.linkfy_classificado_em).toLocaleString("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" })}`
+                              : null,
+                          ].filter(Boolean).join(" · ")}
+                        </p>
+                      )}
+                    </div>
+                    <Separator className="my-1" />
+                  </>
+                )}
                 {/* Origem da Dívida (PGFN / Receita) */}
                 <div className="flex items-center gap-3 py-2">
                   <Scale size={16} className="text-muted-foreground flex-shrink-0" />

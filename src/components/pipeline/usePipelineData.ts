@@ -142,6 +142,10 @@ function dbRowToCard(row: any, history: StageChange[]): PipelineCard {
     debitos_respondido_em: row.debitos_respondido_em || null,
     debitos_respondido_por: row.debitos_respondido_por || null,
     tags: Array.isArray(row.tags) ? row.tags.filter((tag: unknown): tag is string => typeof tag === "string") : [],
+    linkfy_codigo: row.linkfy_codigo ?? null,
+    sdr_responsavel: row.sdr_responsavel ?? null,
+    divida_linkfy: row.divida_linkfy != null ? Number(row.divida_linkfy) : null,
+    linkfy_classificado_em: row.linkfy_classificado_em ?? null,
   } as any;
 }
 
@@ -649,6 +653,7 @@ export function usePipelineData(actorName: string) {
       debitos_respondido_em: null,
       debitos_respondido_por: null,
       tags: [],
+      linkfy_codigo: null, sdr_responsavel: null, divida_linkfy: null, linkfy_classificado_em: null,
     };
 
     const firstTask = {

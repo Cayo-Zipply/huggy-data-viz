@@ -8,7 +8,7 @@ import {
   AlertTriangle, Calendar, User, Trash2, Copy as CopyIcon
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
-import { DocumentoBadge } from "./DocumentoBadge";
+import { DocumentoBadge, OutboundBadge } from "./DocumentoBadge";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { PipelineCard as CardType, PipelineTask, PipeType, LossCategory } from "./types";
 import { LOSS_CATEGORIES, STAGE_CONFIG, formatBRL, isStale, daysDiff } from "./types";
@@ -155,6 +155,7 @@ export function PipelineCardItem({ card, tasks, cardLabels = [], slaHoras, owner
               )}
               <p className="font-medium text-foreground text-sm truncate">{card.nome}</p>
               <DocumentoBadge tipo={card.tipo_documento} />
+              <OutboundBadge card={card} />
             </div>
             {card.empresa && (
               <p className="text-xs text-muted-foreground truncate mt-0.5">{card.empresa}</p>

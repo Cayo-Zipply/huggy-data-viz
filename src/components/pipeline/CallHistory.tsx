@@ -1,19 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RefreshCw, Phone } from "lucide-react";
+import { Loader2, RefreshCw, Phone, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { supabaseExt } from "@/lib/supabaseExternal";
 import { cn } from "@/lib/utils";
+import { gravacaoLinkSeguro, mesclarLigacoes, type IpboxChamadaRow, type LeadLigacaoRow } from "@/lib/ligacoes";
 
-interface Chamada {
-  id: string;
-  ligacao_id: string | number | null;
-  numero_discado: string | null;
-  resultado: string | null;
-  duracao: number | null;
-  gravacao_url: string | null;
-  ipbox_user: string | null;
-  iniciado_em: string | null;
-}
+type Chamada = IpboxChamadaRow;
 
 function formatDateTime(iso: string | null) {
   if (!iso) return "—";
@@ -50,21 +42,37 @@ function ResultadoBadge({ resultado }: { resultado: string | null }) {
 
 export function CallHistory({ leadId }: { leadId: string }) {
   const [chamadas, setChamadas] = useState<Chamada[]>([]);
+  const [linkfy, setLinkfy] = useState<LeadLigacaoRow[]>([]);
   const [loading, setLoading] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
 
   const fetchChamadas = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await (supabaseExt as any)
-      .from("ipbox_chamadas")
-      .select("id, ligacao_id, numero_discado, resultado, duracao, gravacao_url, ipbox_user, iniciado_em")
-      .eq("lead_id", leadId)
-      .order("iniciado_em", { ascending: false });
-    if (error) {
-      console.error("[CallHistory] erro:", error.message);
-      toast.error("Erro ao carregar chamadas");
+    // As duas fontes em paralelo; a falha de uma não esconde a outra.
+    const [ipboxRes, linkfyRes] = await Promise.all([
+      (supabaseExt as any)
+        .from("ipbox_chamadas")
+        .select("id, ligacao_id, numero_discado, resultado, duracao, gravacao_url, ipbox_user, iniciado_em")
+        .eq("lead_id", leadId)
+        .order("iniciado_em", { ascending: false }),
+      (supabaseExt as any)
+        .from("lead_ligacoes")
+        .select("lead_id, origem, ligacao_id, data_hora, duracao_seg, classificacao, gravacao_url, sdr")
+        .eq("lead_id", leadId)
+        .order("data_hora", { ascending: false })
+        .order("ligacao_id", { ascending: false }),
+    ]);
+    if (ipboxRes.error) {
+      console.error("[CallHistory] erro IPBOX:", ipboxRes.error.message);
+      toast.error("Erro ao carregar ligações do IPBOX");
     } else {
-      setChamadas((data as Chamada[]) || []);
+      setChamadas((ipboxRes.data as Chamada[]) || []);
+    }
+    if (linkfyRes.error) {
+      console.error("[CallHistory] erro Linkfy:", linkfyRes.error.message);
+      toast.error("Erro ao carregar ligações do Linkfy");
+    } else {
+      setLinkfy((linkfyRes.data as LeadLigacaoRow[]) || []);
     }
     setLoading(false);
   }, [leadId]);
@@ -93,19 +101,19 @@ export function CallHistory({ leadId }: { leadId: string }) {
     }
   };
 
+  const ligacoes = mesclarLigacoes(chamadas, linkfy);
+  const atendidas = chamadas.filter((c) => c.resultado === "ATENDIDO").length;
+
   return (
     <div>
       <div className="flex items-center justify-between mb-3">
         <div className="flex items-center gap-2">
           <Phone size={14} className="text-primary" />
-          <p className="text-xs font-medium text-foreground uppercase tracking-wider">Chamadas</p>
-          {chamadas.length > 0 && (
+          <p className="text-xs font-medium text-foreground uppercase tracking-wider">Ligações</p>
+          {ligacoes.length > 0 && (
             <span className="text-[10px] text-muted-foreground">
-              · {chamadas.length} tentativa{chamadas.length === 1 ? "" : "s"}
-              {(() => {
-                const atend = chamadas.filter((c) => c.resultado === "ATENDIDO").length;
-                return atend > 0 ? ` · ${atend} atendida${atend === 1 ? "" : "s"}` : "";
-              })()}
+              · {ligacoes.length} ligaç{ligacoes.length === 1 ? "ão" : "ões"}
+              {atendidas > 0 ? ` · ${atendidas} atendida${atendidas === 1 ? "" : "s"}` : ""}
             </span>
           )}
         </div>
@@ -123,33 +131,44 @@ export function CallHistory({ leadId }: { leadId: string }) {
         <div className="flex justify-center py-6">
           <Loader2 size={16} className="animate-spin text-muted-foreground" />
         </div>
-      ) : chamadas.length === 0 ? (
-        <p className="text-sm text-muted-foreground text-center py-6">Nenhuma chamada registrada</p>
+      ) : ligacoes.length === 0 ? (
+        <p className="text-sm text-muted-foreground text-center py-6">Nenhuma ligação registrada</p>
       ) : (
         <div className="space-y-2">
-          {chamadas.map((c, idx) => {
-            const attemptNum = chamadas.length - idx;
-            const dur = formatDuration(c.duracao);
+          {ligacoes.map((l) => {
+            const dur = formatDuration(l.duracaoSeg);
+            const link = gravacaoLinkSeguro(l.gravacaoUrl);
             return (
-              <div key={c.id} className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
+              <div key={l.key} data-testid="ligacao-item" className="rounded-lg border border-border bg-muted/20 p-3 space-y-2">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2 flex-wrap">
-                      <span className="text-[10px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
-                        Tentativa #{attemptNum}
+                      <span className={cn(
+                        "text-[10px] font-semibold px-1.5 py-0.5 rounded",
+                        l.fonte === "linkfy" ? "text-primary bg-primary/10" : "text-muted-foreground bg-muted",
+                      )}>
+                        {l.fonte === "linkfy" ? "Linkfy" : "IPBOX"}
                       </span>
-                      <p className="text-sm text-foreground font-medium">{c.numero_discado || "—"}</p>
+                      <p className="text-sm text-foreground font-medium">{formatDateTime(l.dataHora)}</p>
                     </div>
                     <p className="text-[11px] text-muted-foreground mt-1">
-                      {formatDateTime(c.iniciado_em)}
-                      {c.ipbox_user && <> · por {c.ipbox_user}</>}
-                      {dur && <> · {dur}</>}
+                      {[l.numero, l.quem ? `por ${l.quem}` : null, dur ? `duração ${dur}` : null].filter(Boolean).join(" · ") || "—"}
                     </p>
                   </div>
-                  <ResultadoBadge resultado={c.resultado} />
+                  {l.fonte === "ipbox" ? (
+                    <ResultadoBadge resultado={l.classificacao} />
+                  ) : l.classificacao ? (
+                    <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md border bg-muted text-muted-foreground border-border">{l.classificacao}</span>
+                  ) : null}
                 </div>
-                {c.gravacao_url && (
-                  <audio src={c.gravacao_url} controls preload="none" className="h-8 w-full" />
+                {link && l.fonte === "ipbox" && (
+                  <audio src={link} controls preload="none" className="h-8 w-full" />
+                )}
+                {link && l.fonte === "linkfy" && (
+                  <a href={link} target="_blank" rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 text-xs font-medium text-primary hover:underline">
+                    <ExternalLink size={12} /> Ouvir gravação
+                  </a>
                 )}
               </div>
             );

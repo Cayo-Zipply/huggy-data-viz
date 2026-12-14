@@ -34,3 +34,5 @@
 - Marketing Custo/reunião reads only mkt_criativos_resumo totais.custo_reuniao for both selected and previous periods, with reunioes_realizadas_periodo as its subtitle; keep the funnel on reunioes_realizadas to preserve separate backend definitions.
 
 - Loss analysis (/perdas, Dashboard card) reads only vw_perdas via usePerdas (server-side date by base column, 60s refetch, no realtime) using its `motivo`; rules live in perdas with unit tests. The loss modal writes the motive NAME (never codes) and never data_perda.
+
+- The lead "Ligações" tab (CallHistory) merges ipbox_chamadas and lead_ligacoes via mesclarLigacoes in ligacoes (unit-tested); each source loads independently so one failing never hides the other, and the Outbound badge comes only from ehOutbound (origin "Outbound" or tag "linkfy"). Linkfy lead fields (sdr_responsavel, divida_linkfy, linkfy_codigo) are read-only in the UI and never written back.
