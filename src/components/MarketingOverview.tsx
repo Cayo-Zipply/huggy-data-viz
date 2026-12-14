@@ -8,7 +8,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PeriodPicker, type PeriodoFunil } from "@/components/FunilCriativoFilters";
 import { cn } from "@/lib/utils";
-import { ancoraDoMes, atalhoPeriodo as atalho, periodoAnterior as anterior, mostraVariacao } from "@/lib/dashboardPeriodo";
+import { ancoraDoMes, atalhoPeriodo as atalho, periodoAnterior as anterior, mostraVariacao, mesDoPeriodo } from "@/lib/dashboardPeriodo";
+import { useFarolMetricasTime } from "@/hooks/useFarolRpc";
+import { faturamentoDoFarol, formatarFaturamentoCheio } from "@/lib/dashboardFaturamento";
 
 const GOLD = "hsl(var(--mkt-gold))";
 const TEXT = "hsl(var(--mkt-text))";
@@ -61,6 +63,9 @@ export function MarketingOverview({ periodo, onPeriodoChange: setPeriodo }: { pe
   const prevP = useMemo(() => anterior(periodo), [periodo]);
   const cur = useResumo(periodo, pCamp);
   const prev = useResumo(prevP, pCamp);
+  const mes = mesDoPeriodo(periodo);
+  const farolTime = useFarolMetricasTime(mes);
+  const faturamento = mes ? faturamentoDoFarol(farolTime.data) : (cur.data?.totais.faturamento == null ? null : n(cur.data.totais.faturamento));
   const lista = useQuery({
     placeholderData: keepPreviousData,
     queryKey: ["mkt-criativos", periodo.desde, periodo.ate, pCamp],
@@ -98,7 +103,7 @@ export function MarketingOverview({ periodo, onPeriodoChange: setPeriodo }: { pe
     { l: "Leads", v: numKpi(t.leads), full: numFull(t.leads), cur: n(t.leads), prev: n(pt.leads) },
     { l: "Contratos", v: numKpi(t.contratos), full: numFull(t.contratos), cur: n(t.contratos), prev: n(pt.contratos), real: true },
     { l: "CAC", v: n(t.cac) ? brlKpi(t.cac) : "—", full: brlFull(t.cac), cur: n(t.cac), prev: n(pt.cac), inverso: true, real: true },
-    { l: "Faturamento", v: brlKpi(t.faturamento), full: brlFull(t.faturamento), cur: n(t.faturamento), prev: n(pt.faturamento), real: true },
+    { l: "Faturamento", v: formatarFaturamentoCheio(faturamento), full: brlFull(faturamento), cur: n(faturamento), prev: n(pt.faturamento), real: true, semSeta: faturamento == null },
     { l: "ROAS", v: n(t.roas) ? `${dec(n(t.roas))}x` : "—", cur: n(t.roas), prev: n(pt.roas), real: true, sub: roasSub },
   ];
 

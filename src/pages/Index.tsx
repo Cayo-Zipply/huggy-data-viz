@@ -35,6 +35,7 @@ const MarketingOverview = lazy(() => import("@/components/MarketingOverview").th
 import { supabase } from "@/integrations/supabase/client";
 import { useFarolMetricasTime, useFarolMetricasSdr, useReunioesRealizadasPeriodo } from "@/hooks/useFarolRpc";
 import { useComercialPeriodo } from "@/hooks/useComercialPeriodo";
+import { faturamentoDoFarol, formatarFaturamentoCheio } from "@/lib/dashboardFaturamento";
 import { hojeSP, isoDia, mesDoPeriodo, mesDoRotulo, mostraVariacao, periodoAnterior, periodoDoMes, rotuloPeriodo, type Periodo } from "@/lib/dashboardPeriodo";
 import type { MonthOption } from "@/hooks/useMarketingData";
 
@@ -219,6 +220,8 @@ const Index = () => {
   // o card Faturamento do Marketing bate 1:1 com o Farol.
   const farolTimeQ = useFarolMetricasTime(selectedMonthYYYYMM, mounted("marketing") && !isHardcoded && mesCheio);
   const farolTimeRows: any[] | null = !isHardcoded && mesCheio && farolTimeQ.data ? farolTimeQ.data : null;
+  // Só o card: não muda Ticket Médio, vendas, gráficos ou outros totais.
+  const faturamentoCard = mesCheio ? faturamentoDoFarol(farolTimeQ.data) : effectiveFaturamento;
 
   if (!snapshot && farolTimeRows && !isHardcoded && overrideAtual?.manual_faturamento == null) {
     effectiveFaturamento = farolTimeRows.reduce(
@@ -387,7 +390,7 @@ const Index = () => {
                 {/* Top KPIs (mesma fonte de dados do funil/marketing) */}
                 <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-6 gap-2 sm:gap-4">
                   <MetricCard title="Vendas" value={formatNumber(effectiveVendas)} variation={getVariation(effectiveVendas, prevEffectiveVendas)} delay={0} />
-                  <MetricCard title="Faturamento" value={formatCurrency(effectiveFaturamento)} delay={50} />
+                  <MetricCard title="Faturamento" value={formatarFaturamentoCheio(faturamentoCard)} delay={50} />
                   <MetricCard title="Reuniões Realizadas" value={formatNumber(reunioesRealizadas)} variation={getVariation(reunioesRealizadas, prevReunioes)} tooltip="Conta todo lead em Reunião Realizada, Realizada, Link Enviado ou Contrato Assinado com mudança de etapa no período, inclusive os perdidos depois da reunião." delay={100} />
                   <MetricCard title="Mensagens" value={formatNumber(effectiveMensagens)} variation={getVariation(effectiveMensagens, prevEffectiveMensagens)} delay={150} />
                   <MetricCard title="Ticket Médio" value={effectiveVendas > 0 ? formatCurrency(effectiveFaturamento / effectiveVendas) : "—"} delay={200} />
