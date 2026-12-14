@@ -35,4 +35,4 @@
 
 - Loss analysis (/perdas, Dashboard card) reads only vw_perdas via usePerdas (server-side date by base column, 60s refetch, no realtime) using its `motivo`; rules live in perdas with unit tests. The loss modal writes the motive NAME (never codes) and never data_perda.
 
-- The lead "Ligações" tab (CallHistory) merges ipbox_chamadas and lead_ligacoes via mesclarLigacoes in ligacoes (unit-tested); each source loads independently so one failing never hides the other, and the Outbound badge comes only from ehOutbound (origin "Outbound" or tag "linkfy"). Linkfy lead fields (sdr_responsavel, divida_linkfy, linkfy_codigo) are read-only in the UI and never written back.
+- Lead "Ligações" tab (CallHistory) merges ipbox_chamadas + lead_ligacoes via mesclarLigacoes (ligacoes, unit-tested), each source loading independently; the Outbound badge uses only ehOutbound, and Linkfy lead fields are read-only.
