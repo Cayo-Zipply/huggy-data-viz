@@ -4,12 +4,11 @@ import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { ArrowDown, ArrowUp, ArrowRight } from "lucide-react";
 import { Area, Bar, CartesianGrid, ComposedChart, Legend, Line, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { supabase } from "@/integrations/supabase/client";
-import { useFarolMetricasTime } from "@/hooks/useFarolRpc";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PeriodPicker, type PeriodoFunil } from "@/components/FunilCriativoFilters";
 import { cn } from "@/lib/utils";
-import { ancoraDoMes, atalhoPeriodo as atalho, periodoAnterior as anterior, mesDoPeriodo as mesInteiro, mesAnteriorDe, mesCompleto as periodoDoMes, mostraVariacao } from "@/lib/dashboardPeriodo";
+import { ancoraDoMes, atalhoPeriodo as atalho, periodoAnterior as anterior, mostraVariacao } from "@/lib/dashboardPeriodo";
 
 const GOLD = "hsl(var(--mkt-gold))";
 const TEXT = "hsl(var(--mkt-text))";
@@ -38,13 +37,6 @@ const useResumo = (p: PeriodoFunil, camp: string | null, enabled = true) => useQ
   },
 });
 
-// Reuniões realizadas oficiais (regra no banco): soma de reunioes_realizadas de farol_metricas_time.
-const useReunioesTime = (mes: string | null) => {
-  const q = useFarolMetricasTime(mes);
-  const total = q.data ? q.data.reduce((s: number, r: any) => s + n(r.reunioes_realizadas), 0) : undefined;
-  return { ...q, data: total as number | undefined };
-};
-
 type Tile = { l: string; v: string; cur: number; prev: number; inverso?: boolean; real?: boolean; full?: string; sub?: string; semSeta?: boolean };
 
 function Chip({ cur, prev, inverso }: { cur: number; prev: number; inverso?: boolean }) {
@@ -69,12 +61,6 @@ export function MarketingOverview({ periodo, onPeriodoChange: setPeriodo }: { pe
   const prevP = useMemo(() => anterior(periodo), [periodo]);
   const cur = useResumo(periodo, pCamp);
   const prev = useResumo(prevP, pCamp);
-  // Custo/reunião: só em mês inteiro e sem filtro de campanha (reuniões são do time todo).
-  const mesSel = pCamp ? null : mesInteiro(periodo);
-  const mesPrev = mesSel ? mesAnteriorDe(mesSel) : null;
-  const rrMes = useReunioesTime(mesSel);
-  const rrPrev = useReunioesTime(mesPrev);
-  const prevMesResumo = useResumo(mesPrev ? periodoDoMes(mesPrev) : { desde: "", ate: "" }, null, !!mesPrev);
   const lista = useQuery({
     placeholderData: keepPreviousData,
     queryKey: ["mkt-criativos", periodo.desde, periodo.ate, pCamp],
@@ -87,9 +73,6 @@ export function MarketingOverview({ periodo, onPeriodoChange: setPeriodo }: { pe
 
   const t = cur.data?.totais ?? {};
   const pt = prev.data?.totais ?? {};
-  const custoReuniao = mesSel && rrMes.data ? n(t.gasto) / rrMes.data : null;
-  const gastoPrevMes = n(prevMesResumo.data?.totais?.gasto);
-  const custoReuniaoPrev = mesPrev && rrPrev.data && gastoPrevMes ? gastoPrevMes / rrPrev.data : null;
   const campanhas: string[] = (cur.data?.campanhas ?? []).map((c: any) => (typeof c === "string" ? c : c?.campanha ?? c?.nome)).filter(Boolean);
   const loading = cur.isLoading;
   const semDados = !loading && n(t.gasto) === 0;
@@ -104,14 +87,13 @@ export function MarketingOverview({ periodo, onPeriodoChange: setPeriodo }: { pe
     { l: "Custo/lead", v: brlKpi(t.custo_lead), full: brlFull(t.custo_lead), cur: n(t.custo_lead), prev: n(pt.custo_lead), inverso: true },
     {
       l: "Custo/reunião",
-      v: custoReuniao != null ? brlKpi(custoReuniao) : "—",
-      full: custoReuniao != null
-        ? `${brlFull(custoReuniao)} · gasto do período ÷ reuniões realizadas do mês (pela data da reunião realizada, ou da reunião, ou da última mudança de etapa)`
-        : pCamp ? "Disponível só sem filtro de campanha" : "Disponível só no mês",
-      cur: custoReuniao ?? 0,
-      prev: custoReuniaoPrev ?? 0,
+      v: brlFull(t.custo_reuniao),
+      full: brlFull(t.custo_reuniao),
+      sub: `${n(t.reunioes_realizadas_periodo).toLocaleString("pt-BR")} reuniões realizadas`,
+      cur: n(t.custo_reuniao),
+      prev: n(pt.custo_reuniao),
       inverso: true,
-      semSeta: custoReuniao == null || custoReuniaoPrev == null,
+      semSeta: t.custo_reuniao == null || pt.custo_reuniao == null,
     },
     { l: "Leads", v: numKpi(t.leads), full: numFull(t.leads), cur: n(t.leads), prev: n(pt.leads) },
     { l: "Contratos", v: numKpi(t.contratos), full: numFull(t.contratos), cur: n(t.contratos), prev: n(pt.contratos), real: true },

@@ -30,3 +30,5 @@
 - Corrida de Vendas: src/assets/corrida-vendas.html is a self-contained page (edit race rules/visuals only inside that file) rendered via srcDoc iframe (no sandbox) in CorridaVendas, which only injects the query-string/token shim and must keep the fetch URL version param; the race reads ready-made fields from the endpoint and never shows money values; /vendas is the cover and tv=1 bypasses the Farol layout in AuthLayout; the post-login return allowlist and TV shortcut live in loginReturn with unit tests.
 
 - Whether a lead may book a meeting without e-mail comes only from the lead_dispensa_email_reuniao RPC via fetchDispensaEmailReuniao (true only; errors keep e-mail required); never compare creator id/name in the frontend, and contract checks ignore this waiver.
+
+- Marketing Custo/reunião reads only mkt_criativos_resumo totais.custo_reuniao for both selected and previous periods, with reunioes_realizadas_periodo as its subtitle; keep the funnel on reunioes_realizadas to preserve separate backend definitions.
