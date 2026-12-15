@@ -45,10 +45,11 @@ import {
 import { PlacarTab } from "@/components/se/PlacarTab";
 import { PontualidadeTab } from "@/components/se/PontualidadeTab";
 import { ReuniaoSemanaTab } from "@/components/se/ReuniaoSemanaTab";
+import { CalibrarTab, usePendentesCalibracao } from "@/components/se/CalibrarTab";
 import { useAuth } from "@/contexts/AuthContext";
 import { ScreenRefreshing } from "@/components/ScreenRefreshing";
 import { SE_VIEW_KEYS, SE_STALE_TIME } from "@/lib/screenCache";
-import { AjusteCriterio, FatosCall, GuardrailChip, SelosReuniao } from "@/components/se/EvaluationFacts";
+import { AjusteCriterio, FatosCall, GuardrailChip, SeloCalibrada, SelosReuniao } from "@/components/se/EvaluationFacts";
 import { CRITERIOS_V3, criteriosPreenchidos, evidenciaSE, filtrarSelo, itensRegua, objetoSE, versaoRegua, type RubricaSE, type SeloSE } from "@/lib/seEvaluation";
 
 
@@ -150,6 +151,10 @@ type ReuniaoSE = {
   prompt_versao: string | null;
   rubrica_versao: string | number | null;
   ignorada?: boolean | null;
+  nota_ia?: number | null;
+  nota_cayo?: number | null;
+  calibrado_cayo?: boolean | null;
+  obs_cayo?: string | null;
   ignorada_motivo?: string | null;
 };
 
@@ -329,6 +334,7 @@ export default function SalesEnablement() {
   const { profile } = useAuth();
   const isAdmin = profile?.role === "admin";
   const [mesSelecionado, setMesSelecionado] = useState<string>("");
+  const { data: pendentesCalibracao = 0 } = usePendentesCalibracao(isAdmin);
 
   const { data: meses = [] } = useQuery({
     queryKey: ["se-meses"],
@@ -580,6 +586,16 @@ export default function SalesEnablement() {
           <TabsTrigger value="evolucao">Evolução</TabsTrigger>
           <TabsTrigger value="rubrica">Legenda</TabsTrigger>
           <TabsTrigger value="reuniao-semana">Reunião em destaque</TabsTrigger>
+          {isAdmin && (
+            <TabsTrigger value="calibrar" className="gap-1.5">
+              Calibrar
+              {pendentesCalibracao > 0 && (
+                <Badge variant="secondary" className="h-5 px-1.5 text-[10px]" aria-label={`${pendentesCalibracao} pendentes`}>
+                  {pendentesCalibracao}
+                </Badge>
+              )}
+            </TabsTrigger>
+          )}
         </TabsList>
 
         <TabsContent value="desempenho" className="mt-4">
@@ -632,6 +648,11 @@ export default function SalesEnablement() {
         <TabsContent value="reuniao-semana" className="mt-4">
           <ReuniaoSemanaTab />
         </TabsContent>
+        {isAdmin && (
+          <TabsContent value="calibrar" className="mt-4">
+            <CalibrarTab />
+          </TabsContent>
+        )}
       </Tabs>
     </div>
   );
@@ -1596,7 +1617,7 @@ function ReunioesTab({
                         notaClass(r.nota)
                       )}
                     >
-                      <div className="flex items-center gap-2"><span>{r.nota ?? "—"}</span><SelosReuniao selo={selosPorReuniao.get(r.reuniao_id)} /></div>
+                      <div className="flex items-center gap-2"><span>{r.nota ?? "—"}</span><SeloCalibrada r={r} /><SelosReuniao selo={selosPorReuniao.get(r.reuniao_id)} /></div>
                     </td>
                     <td className="px-3 py-2">
                       <DesfechoChip desfecho={df?.desfecho ?? null} />
@@ -1750,6 +1771,7 @@ function ReuniaoDetalhe({
           <p className={cn("text-3xl font-semibold", notaClass(r.nota))}>
             {r.nota ?? "—"}
           </p>
+          <SeloCalibrada r={r} />
           <SelosReuniao selo={selo} />
           <p className="text-[11px] text-muted-foreground">
             {partes.join(" ")} = {r.nota ?? "—"}

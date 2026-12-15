@@ -33,6 +33,7 @@
 
 - Marketing Custo/reunião reads only mkt_criativos_resumo totais.custo_reuniao for both selected and previous periods, with reunioes_realizadas_periodo as its subtitle; keep the funnel on reunioes_realizadas to preserve separate backend definitions.
 
-- Loss analysis (/perdas, Dashboard card) reads only vw_perdas via usePerdas (server-side date by base column, 60s refetch, no realtime) using its `motivo`; rules live in perdas with unit tests. The loss modal writes the motive NAME (never codes) and never data_perda.
+- Loss analysis (/perdas, Dashboard card) reads only vw_perdas via usePerdas (server-side date, 60s refetch) using its `motivo`; rules live in perdas with unit tests. The loss modal writes the motive NAME (never codes) and never data_perda.
 
-- Lead "Ligações" tab merges ipbox_chamadas + lead_ligacoes via mesclarLigacoes (ligacoes, tested), sources loading independently; Outbound badge only via ehOutbound; Linkfy fields are read-only.
+- Lead "Ligações" merges ipbox_chamadas + lead_ligacoes via mesclarLigacoes (tested); Outbound badge via ehOutbound.
+- Black Ops "Calibrar" (CalibrarTab) writes only via fn_se_calibrar_* RPCs; rules in seCalibracao (tested).

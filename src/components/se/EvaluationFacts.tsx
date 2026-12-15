@@ -23,6 +23,12 @@ export function SelosReuniao({ selo }: { selo?: SeloSE }) {
   })}</div>;
 }
 
+/** Selo das reuniões cuja nota foi calibrada manualmente; a nota exibida já é a calibrada. */
+export function SeloCalibrada({ r }: { r: { calibrado_cayo?: boolean | null; nota_ia?: number | null; obs_cayo?: string | null } }) {
+  if (r.calibrado_cayo !== true) return null;
+  return <Tooltip><TooltipTrigger asChild><div tabIndex={0} onClick={e => e.stopPropagation()} className="inline-flex font-normal"><Badge variant="outline" className="text-[10px] whitespace-nowrap border-primary/30 bg-primary/10 text-primary">Calibrada pelo Cayo</Badge></div></TooltipTrigger><TooltipContent className="max-w-xs text-xs whitespace-pre-wrap"><p>Nota da IA: {r.nota_ia ?? '—'}</p>{r.obs_cayo?.trim() && <p>{r.obs_cayo}</p>}</TooltipContent></Tooltip>;
+}
+
 export function GuardrailChip({ label, evidencia }: { label: string; evidencia?: string }) {
   const [open, setOpen] = useState(false);
   const classe = 'h-auto px-1.5 py-0.5 text-[10px] font-normal whitespace-normal text-left border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20';
