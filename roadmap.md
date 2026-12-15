@@ -1,3 +1,6 @@
+# Etiqueta de reunião no Pipe
+- [x] Etiqueta calculada por data_reuniao nas duas etapas de reunião, primeiro item das etiquetas; fuso São Paulo, Hoje/Amanhã, cores e tooltip. Sete testes e navegador com dados simulados passaram, incluindo remarcação; sem novas escritas ou alterações na sincronização. Não há visão em lista de leads no Pipe atual; dados reais não verificados.
+
 # Farol — primeiro pagamento
 - [x] Chave admin persistida, consulta paga isolada e detalhes/avisos nos closers e tabela; 5 testes passaram e navegador controlado confirmou alternância, persistência e chave oculta para closer. Sessão real indisponível; valores reais não conferidos.
 

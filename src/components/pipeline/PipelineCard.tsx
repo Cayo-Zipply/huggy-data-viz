@@ -9,6 +9,8 @@ import {
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { DocumentoBadge, OutboundBadge } from "./DocumentoBadge";
+import { MeetingCardChip } from "./MeetingCardChip";
+import { meetingCardChip } from "@/lib/meetingCardChip";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { PipelineCard as CardType, PipelineTask, PipeType, LossCategory } from "./types";
 import { LOSS_CATEGORIES, STAGE_CONFIG, formatBRL, isStale, daysDiff } from "./types";
@@ -55,6 +57,7 @@ export function PipelineCardItem({ card, tasks, cardLabels = [], slaHoras, owner
   const [ntResp, setNtResp] = useState(card.owner || "");
 
   const isLost = card.lead_status === "perdido";
+  const meetingChip = meetingCardChip(card);
   const isWon = card.lead_status === "ganho";
   const wa = card.telefone ? `https://wa.me/55${card.telefone.replace(/\D/g, "")}` : null;
   const cardTasks = tasks.filter(t => t.card_id === card.id);
@@ -240,8 +243,9 @@ export function PipelineCardItem({ card, tasks, cardLabels = [], slaHoras, owner
         )}
 
         {/* Custom labels */}
-        {cardLabels.length > 0 && (
+        {(meetingChip || cardLabels.length > 0) && (
           <div className="flex flex-wrap gap-1 mt-1.5">
+            <MeetingCardChip chip={meetingChip} />
             {cardLabels.map(label => (
               <span key={label.id} className="text-[10px] px-1.5 py-0.5 rounded-md font-medium border" style={{ backgroundColor: label.color + "15", color: label.color, borderColor: label.color + "30" }}>
                 {label.name}
