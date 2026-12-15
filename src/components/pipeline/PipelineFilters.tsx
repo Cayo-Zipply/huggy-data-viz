@@ -29,6 +29,8 @@ export interface FilterState {
   tiposDocumento?: TipoDocumentoFiltro[];
   /** Origens marcadas (valores de leads.origem; "Sem origem" = nula/vazia); vazio = todas. */
   origens?: string[];
+  /** Filtro rápido do closer: perda automática em até 2 dias (vw_perda_prazo); aplicado no PipelinePanel. */
+  vencendoPerda?: boolean;
 }
 
 export const SEM_ORIGEM = "Sem origem";
@@ -206,6 +208,8 @@ interface Props {
   onChange: (f: FilterState) => void;
   closerOptions?: string[];
   origemOptions?: OrigemOption[];
+  /** Mostra o filtro rápido "Vencendo em 2 dias" (pipe do closer). */
+  showVencendoPerda?: boolean;
 }
 
 interface Option { value: string; label: string }
@@ -331,7 +335,7 @@ function OrigemFilter({ options, origens, fds, onChange }: { options: OrigemOpti
   );
 }
 
-export function PipelineFiltersBar({ filters, onChange, closerOptions = [], origemOptions = [] }: Props) {
+export function PipelineFiltersBar({ filters, onChange, closerOptions = [], origemOptions = [], showVencendoPerda = false }: Props) {
   const [presetOpen, setPresetOpen] = useState(false);
   const [customDate, setCustomDate] = useState(false);
   const [calFromOpen, setCalFromOpen] = useState(false);
@@ -361,6 +365,7 @@ export function PipelineFiltersBar({ filters, onChange, closerOptions = [], orig
     ...(filters.origens ?? []).map(o => ({ key: `origem-${o}`, label: `Origem: ${o}`, remove: () => onChange({ ...filters, origens: (filters.origens ?? []).filter(x => x !== o) }) })),
     ...(filters.apenasFimDeSemana ? [{ key: "fds", label: "FDS", remove: () => onChange({ ...filters, apenasFimDeSemana: false }) }] : []),
     ...(filters.reuniaoRealizadaMonth ? [{ key: "reuniao", label: `Reunião realizada · ${monthLabel(filters.reuniaoRealizadaMonth)}`, remove: () => onChange({ ...filters, reuniaoRealizadaMonth: "" }) }] : []),
+    ...(filters.vencendoPerda ? [{ key: "vencendo", label: "Vencendo em 2 dias", remove: () => onChange({ ...filters, vencendoPerda: false }) }] : []),
     ...(filters.staleDays != null ? [{ key: "parados", label: `Parados · +${filters.staleDays} dias`, remove: () => onChange({ ...filters, staleDays: null }) }] : []),
   ];
 
@@ -472,6 +477,21 @@ export function PipelineFiltersBar({ filters, onChange, closerOptions = [], orig
               onClick={() => onChange({ ...filters, staleDays: null })}>Limpar</button>
           </div>
         </FilterButton>
+
+        {(showVencendoPerda || filters.vencendoPerda) && (
+          <button
+            type="button"
+            aria-pressed={!!filters.vencendoPerda}
+            title="Cards que viram perda automática em até 2 dias (ignora o período de datas)"
+            onClick={() => onChange({ ...filters, vencendoPerda: !filters.vencendoPerda })}
+            className={cn(
+              "flex items-center gap-1.5 text-xs border rounded-lg px-3 py-1.5 transition-all",
+              filters.vencendoPerda ? "border-destructive/40 text-destructive bg-destructive/10" : "border-border text-muted-foreground hover:text-foreground"
+            )}
+          >
+            Vencendo em 2 dias
+          </button>
+        )}
 
         {/* Período (data) — mantido como estava, à direita */}
         <div className="ml-auto flex flex-wrap items-center gap-2">

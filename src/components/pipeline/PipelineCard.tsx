@@ -12,6 +12,7 @@ import { DocumentoBadge, OutboundBadge } from "./DocumentoBadge";
 import { MeetingCardChip } from "./MeetingCardChip";
 import { meetingCardChip } from "@/lib/meetingCardChip";
 import { linkReuniaoSeguro } from "@/lib/reuniaoMessage";
+import { seloPerdaPrazo, type PerdaPrazo } from "@/lib/perdaPrazo";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { PipelineCard as CardType, PipelineTask, PipeType, LossCategory } from "./types";
 import { LOSS_CATEGORIES, STAGE_CONFIG, formatBRL, isStale, daysDiff } from "./types";
@@ -38,11 +39,12 @@ interface Props {
   onCardClick?: (card: CardType) => void;
   onDelete?: (id: string) => void;
   obsNaoLida?: boolean;
+  perdaPrazo?: PerdaPrazo;
 }
 
 type Tab = "info" | "historico" | "tarefas" | "acoes";
 
-export function PipelineCardItem({ card, tasks, cardLabels = [], slaHoras, ownerOptions: ownerOptionsProp, duplicates = [], onUpdate, onMarkWon, onMarkLost, onCreateTask, onToggleTask, onCardClick, onDelete, obsNaoLida = false }: Props) {
+export function PipelineCardItem({ card, tasks, cardLabels = [], slaHoras, ownerOptions: ownerOptionsProp, duplicates = [], onUpdate, onMarkWon, onMarkLost, onCreateTask, onToggleTask, onCardClick, onDelete, obsNaoLida = false, perdaPrazo }: Props) {
   const [expanded, setExpanded] = useState(false);
   const queryClient = useQueryClient();
   const [tab, setTab] = useState<Tab>("info");
@@ -59,6 +61,7 @@ export function PipelineCardItem({ card, tasks, cardLabels = [], slaHoras, owner
 
   const isLost = card.lead_status === "perdido";
   const meetingChip = meetingCardChip(card);
+  const prazoSelo = seloPerdaPrazo(perdaPrazo, card);
   const meetingLink = linkReuniaoSeguro(card.link_reuniao);
   const isWon = card.lead_status === "ganho";
   const wa = card.telefone ? `https://wa.me/55${card.telefone.replace(/\D/g, "")}` : null;
@@ -172,8 +175,20 @@ export function PipelineCardItem({ card, tasks, cardLabels = [], slaHoras, owner
         </div>
 
         {/* Badges line — discreet, text-only */}
-        {(isWon || isLost || stale || card.fim_de_semana || card.tipo_documento || card.contrato_status || slaStatus !== "dentro") && (
+        {(prazoSelo || isWon || isLost || stale || card.fim_de_semana || card.tipo_documento || card.contrato_status || slaStatus !== "dentro") && (
           <div className="flex flex-wrap gap-1 mt-2">
+            {prazoSelo && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <span tabIndex={0} className={cn("text-[10px] font-medium px-1.5 py-0.5 rounded-md border whitespace-nowrap",
+                    prazoSelo.tone === "neutro" && "bg-muted text-muted-foreground border-border",
+                    prazoSelo.tone === "ambar" && "bg-warning/10 text-warning border-warning/30",
+                    prazoSelo.tone === "vermelho" && "bg-destructive/10 text-destructive border-destructive/30",
+                  )}>{prazoSelo.text}</span>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-xs">{prazoSelo.tooltip}</TooltipContent>
+              </Tooltip>
+            )}
             {isWon && <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md border bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-900">Ganho</span>}
             {isLost && <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md border bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900">Perdido</span>}
             {slaStatus === "estourado" && <span className="text-[10px] font-medium px-1.5 py-0.5 rounded-md border bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-900">SLA</span>}

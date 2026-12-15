@@ -15,6 +15,7 @@ import { EditarReuniaoDialog } from "./EditarReuniaoDialog";
 import { ReunioesAgendadasList } from "./ReunioesAgendadasList";
 import { InputMoedaBRL } from "@/components/ui/input-moeda-brl";
 import { supabaseExt } from "@/lib/supabaseExternal";
+import { sugestaoMotivo, type PerdaPrazo } from "@/lib/perdaPrazo";
 import { supabase as supabaseCloud } from "@/lib/supabaseExternal";
 import { useAuth } from "@/contexts/AuthContext";
 import { ObservacaoItem, type Anotacao } from "./ObservacaoItem";
@@ -156,11 +157,13 @@ interface Props {
   highlightObs?: boolean;
   /** Aviso discreto no topo (ex.: card fora dos filtros atuais). */
   topNotice?: ReactNode;
+  /** Linha de vw_perda_prazo do card (motivo sugerido pela gravação). */
+  perdaPrazo?: PerdaPrazo;
 }
 
 type SectionKey = "dados" | "origem" | "historico" | "tarefas" | "contrato" | "anexo" | "chamadas" | "reunioes" | "emails" | "grupo_wpp" | "acoes";
 
-export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWon, onMarkLost, onCreateTask, onToggleTask, onSaveObservation, labels = [], cardLabels = [], onAddLabel, onRemoveLabel, ownerOptions: ownerOptionsProp, duplicates = [], onDelete, onOpenLead, highlightObs = false, topNotice }: Props) {
+export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWon, onMarkLost, onCreateTask, onToggleTask, onSaveObservation, labels = [], cardLabels = [], onAddLabel, onRemoveLabel, ownerOptions: ownerOptionsProp, duplicates = [], onDelete, onOpenLead, highlightObs = false, topNotice, perdaPrazo }: Props) {
   const { user, isAdmin, profile } = useAuth();
   const { openChat } = useAgentChat();
   const { activeOrigens } = useOrigensLeads();
@@ -376,6 +379,7 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
 
   const stale = isStale(card);
   const isLost = card.lead_status === "perdido";
+  const motivoProvavel = card.lead_status === "aberto" ? sugestaoMotivo(perdaPrazo) : null;
   const isWon = card.lead_status === "ganho";
   const wa = card.telefone ? `https://wa.me/55${card.telefone.replace(/\D/g, "")}` : null;
   const cardTasks = tasks.filter(t => t.card_id === card.id);
@@ -729,6 +733,24 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
             {/* DADOS */}
             {activeSection === "dados" && (
               <div className="space-y-1">
+                {motivoProvavel && (
+                  <>
+                    <div className="mb-2 rounded-lg border border-border bg-muted/40 p-3">
+                      <p className="text-xs text-muted-foreground mb-1">Motivo provável se não fechar</p>
+                      <p className="text-sm font-medium text-foreground">
+                        {motivoProvavel.motivo}
+                        {motivoProvavel.confianca && <span className="ml-2 text-xs font-normal text-muted-foreground">Confiança {motivoProvavel.confianca}</span>}
+                      </p>
+                      {motivoProvavel.trecho && (
+                        <div className="mt-2">
+                          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-0.5">Fala do cliente na reunião</p>
+                          <p className="text-sm italic text-foreground">“{motivoProvavel.trecho}”</p>
+                        </div>
+                      )}
+                      <p className="mt-2 text-xs text-muted-foreground">Sugerido pela gravação. Confirme ou troque ao dar a perda.</p>
+                    </div>
+                  </>
+                )}
                 <Button variant="outline" size="sm" className="w-full mb-2" onClick={() => openChat("pipeline", `Me dá a tratativa do lead ${card.empresa || card.nome} (id ${card.id})`)}>
                   Pedir tratativa ao Ghost
                 </Button>

@@ -39,6 +39,8 @@ import { useDuplicateLeads } from "@/hooks/useDuplicateLeads";
 import { NotificationBell } from "@/components/NotificationBell";
 import { PendenciaEmailBanner } from "@/components/pipeline/PendenciaEmailBanner";
 import { useAnotacoesNaoLidas } from "@/hooks/useAnotacoesNaoLidas";
+import { usePerdaPrazo } from "@/hooks/usePerdaPrazo";
+import { venceEm2Dias, motivoSugeridoNaLista } from "@/lib/perdaPrazo";
 
 const SUB_TABS = [
   { key: "kanban", label: "Kanban", icon: LayoutGrid },
@@ -90,7 +92,7 @@ export function PipelinePanel() {
   const [selectedCardId, setSelectedCardId] = useState<string | null>(() => sessionStorage.getItem(PIPELINE_UI_KEYS.selectedCardId) || null);
   const [drawerOpen, setDrawerOpen] = useState(() => sessionStorage.getItem(PIPELINE_UI_KEYS.drawerOpen) === "true");
   const [noShowPending, setNoShowPending] = useState<{ cardId: string; date: Date | undefined } | null>(null);
-  const [lossPending, setLossPending] = useState<{ cardId: string; motivo: string; detalhe: string } | null>(null);
+  const [lossPending, setLossPending] = useState<{ cardId: string; motivo: string; detalhe: string; sugerido?: string | null } | null>(null);
   const [ganhoPending, setGanhoPending] = useState<{ cardId: string; cardNome: string; valorDividaAtual: number | null } | null>(null);
   const [burnOpen, setBurnOpen] = useState(false);
   const csvInputRef = useRef<HTMLInputElement>(null);
@@ -216,6 +218,8 @@ export function PipelinePanel() {
   }, [cards.length]);
 
   const showAllOwners = isAdmin && activeUser === "all";
+  // Prazo de perda automática e motivo sugerido (somente leitura).
+  const { porLead: perdaPrazoMap } = usePerdaPrazo();
 
   // Origens reais para o filtro "Origem do lead" (lista e contagem vêm do banco).
   const origensQ = useQuery({
@@ -271,7 +275,9 @@ export function PipelinePanel() {
     } else if (isAdmin && !showAllOwners) {
       filtered = filtered.filter((card) => ownerMatches(card.owner, activeUser));
     }
-    filtered = applyFilters(filtered, filters);
+    // "Vencendo em 2 dias" olha o prazo da perda, não a data de criação: ignora o período de datas.
+    filtered = applyFilters(filtered, filters.vencendoPerda ? { ...filters, dateFrom: "", dateTo: "" } : filters);
+    if (filters.vencendoPerda) filtered = filtered.filter(c => venceEm2Dias(perdaPrazoMap.get(c.id), c));
     if (searchQuery.trim()) {
       const normalize = (s: string) =>
         s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
@@ -302,7 +308,7 @@ export function PipelinePanel() {
     }
     filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     return filtered;
-  }, [cards, isAdmin, isSdr, currentUserName, showAllOwners, activeUser, filters, searchQuery]);
+  }, [cards, isAdmin, isSdr, currentUserName, showAllOwners, activeUser, filters, searchQuery, perdaPrazoMap]);
 
   const todayPending = useMemo(() => {
     const today = new Date().toISOString().split("T")[0];
@@ -587,7 +593,9 @@ export function PipelinePanel() {
 
   // Loss modal interceptor
   const handleLossRequest = (cardId: string, _cat: string, _reason: string) => {
-    setLossPending({ cardId, motivo: "", detalhe: "" });
+    // Motivo sugerido pela gravação da reunião já vem selecionado; o closer pode trocar.
+    const sugerido = motivoSugeridoNaLista(perdaPrazoMap.get(cardId), activeMotivos.map(m => m.nome));
+    setLossPending({ cardId, motivo: sugerido ?? "", detalhe: "", sugerido });
   };
 
   const confirmLoss = async () => {
@@ -761,7 +769,7 @@ export function PipelinePanel() {
           </div>
           {subTab === "kanban" && (
             <div className="border-t border-border/60 pt-3">
-              <PipelineFiltersBar filters={filters} onChange={setFilters} closerOptions={visibleCloserNames} origemOptions={origemOptions} />
+              <PipelineFiltersBar filters={filters} onChange={setFilters} closerOptions={visibleCloserNames} origemOptions={origemOptions} showVencendoPerda={activePipe !== "sdr"} />
             </div>
           )}
           <HorariosDialog open={showHorarios} onOpenChange={setShowHorarios} />
@@ -885,6 +893,7 @@ export function PipelinePanel() {
                 ownerOptions={assignableOwnerOptions}
                 duplicatesMap={duplicatesMap}
                 obsNaoLidas={obsNaoLidas}
+                perdaPrazoMap={perdaPrazoMap}
                 onUpdate={updateCard} onDrop={handleDrop} onMarkWon={markWon} onMarkLost={handleLossRequest}
                 onCreateTask={createTask} onToggleTask={toggleTask} onCardClick={handleCardClick}
                 onDelete={deleteCard} />
@@ -916,6 +925,7 @@ export function PipelinePanel() {
           setGanhoPending({ cardId: cid, cardNome: c.nome, valorDividaAtual: c.valor_divida ?? null });
         }}
         onMarkLost={handleLossRequest}
+        perdaPrazo={selectedCard ? perdaPrazoMap.get(selectedCard.id) : undefined}
         onCreateTask={createTask}
         onToggleTask={toggleTask}
         onSaveObservation={saveObservation}
@@ -1008,12 +1018,26 @@ export function PipelinePanel() {
             ).map(([cat, items]) => (
               <optgroup key={cat} label={cat}>
                 {items.map(m => (
-                  <option key={m.id} value={m.nome}>{m.nome}</option>
+                  <option key={m.id} value={m.nome}>{m.nome}{lossPending?.sugerido === m.nome ? " (sugerido pela reunião)" : ""}</option>
                 ))}
               </optgroup>
             ))}
             {!activeMotivos.some(m => ehMotivoOutro(m.nome)) && <option value="Outro">Outro (descrever)</option>}
           </select>
+          {lossPending?.sugerido && (
+            lossPending.motivo === lossPending.sugerido ? (
+              <p className="text-xs text-muted-foreground">
+                <span className="mr-1.5 rounded-md border border-primary/20 bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium text-primary">sugerido pela reunião</span>
+                Você pode trocar se o motivo for outro.
+              </p>
+            ) : (
+              <p className="text-xs text-muted-foreground">
+                Sugerido pela reunião: {lossPending.sugerido}.{" "}
+                <button type="button" className="font-medium text-primary hover:underline"
+                  onClick={() => setLossPending(prev => prev ? { ...prev, motivo: prev.sugerido ?? "", detalhe: "" } : null)}>Usar sugestão</button>
+              </p>
+            )
+          )}
           {ehMotivoOutro(lossPending?.motivo) && (
             <textarea
               value={lossPending?.detalhe || ""}

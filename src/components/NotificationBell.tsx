@@ -166,11 +166,13 @@ export function NotificationBell() {
                     const tipoIcon =
                       n.tipo === "contrato_assinado" ? "✅" :
                       n.tipo === "contrato_aberto" ? "📄" :
-                      n.tipo === "aprovacao_agente" ? "⏳" : null;
+                      n.tipo === "aprovacao_agente" ? "⏳" :
+                      n.tipo === "perda_prazo" ? "⏰" : null;
                     const tipoAccent =
                       n.tipo === "contrato_assinado" ? "border-l-2 border-emerald-500" :
                       n.tipo === "contrato_aberto" ? "border-l-2 border-amber-500" :
-                      n.tipo === "aprovacao_agente" ? "border-l-4 border-amber-500 bg-amber-500/10" : "";
+                      n.tipo === "aprovacao_agente" ? "border-l-4 border-amber-500 bg-amber-500/10" :
+                      n.tipo === "perda_prazo" ? "border-l-2 border-destructive" : "";
                     const handleClick = () => {
                       if (unreadItem) markOne(r.id);
                       if (n.tipo === "aprovacao_agente") {
