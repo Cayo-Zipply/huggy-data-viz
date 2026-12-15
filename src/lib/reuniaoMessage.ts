@@ -14,6 +14,35 @@ const NOME_COMPLETO_CLOSER: Record<string, string> = {
   "Danilo Domiciano": "Danilo Domiciano",
 };
 
+export function linkReuniaoSeguro(value?: string | null): string | null {
+  const raw = value?.trim();
+  if (!raw) return null;
+  try {
+    const url = new URL(raw);
+    return url.protocol === "https:" || url.protocol === "http:" ? url.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function buildLinkfyReuniaoMessage(card: {
+  nome: string;
+  empresa?: string | null;
+  owner?: string | null;
+  data_reuniao?: string | null;
+  link_reuniao?: string | null;
+}, reunioesFarol: number | null): string | null {
+  const link = linkReuniaoSeguro(card.link_reuniao);
+  if (reunioesFarol !== 0 || !card.data_reuniao || !link) return null;
+  return buildReuniaoMessage({
+    cliente: card.nome,
+    empresa: card.empresa,
+    closer: card.owner,
+    data_inicio: card.data_reuniao,
+    link,
+  });
+}
+
 export function buildReuniaoMessage(params: {
   cliente: string;
   empresa?: string | null;

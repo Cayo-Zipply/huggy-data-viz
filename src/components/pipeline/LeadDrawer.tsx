@@ -41,6 +41,7 @@ import { useEmailEnvios, type EmailTipo } from "@/hooks/useEmailEnvios";
 import { useOrigensLeads } from "@/hooks/useOrigensLeads";
 import { hasContractAttached } from "@/lib/contractCheck";
 import { touchDraft } from "@/lib/clearLocalData";
+import { buildLinkfyReuniaoMessage, linkReuniaoSeguro } from "@/lib/reuniaoMessage";
 import type { DuplicateInfo } from "@/hooks/useDuplicateLeads";
 import { Trash2, Copy as CopyDup } from "lucide-react";
 import {
@@ -278,6 +279,20 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
       .then(({ data }: any) => setProximaReuniao(data || null));
   }, [card?.id, meetRefreshKey]);
 
+  // O Linkfy só fornece a confirmação quando não há nenhuma reunião do Farol.
+  const farolMeetingCountQ = useQuery({
+    queryKey: ["lead-farol-meeting-count", card?.id, meetRefreshKey],
+    queryFn: async () => {
+      const { count, error } = await (supabaseCloud as any)
+        .from("reunioes_agendadas")
+        .select("id", { count: "exact", head: true })
+        .eq("lead_id", card!.id);
+      if (error) throw error;
+      return count ?? 0;
+    },
+    enabled: open && !!card?.id && !!card.link_reuniao?.trim(),
+  });
+
   // Lead completo (select '*') só ao abrir o card — queryKey ['lead', id].
   // Também traz as colunas pesadas (transcricao/resumo) e o histórico do lead.
   const leadFullQ = useQuery({
@@ -367,6 +382,8 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
   const pendingCount = cardTasks.filter(t => t.status === "pendente").length;
   const staleDays = daysDiff(card.stage_changed_at);
   const stageConf = STAGE_CONFIG[card.stage];
+  const meetingLink = linkReuniaoSeguro(card.link_reuniao);
+  const linkfyConfirmation = buildLinkfyReuniaoMessage(card, farolMeetingCountQ.data ?? null);
   const ownerOptions = ownerOptionsProp || Array.from(new Set([card.owner, ...cardTasks.map((task) => task.responsible)].filter(Boolean) as string[]));
   const hasInactiveOwner = Boolean(card.owner && !ownerOptions.includes(card.owner));
   const normalizeLabelName = (value: string) => value.trim().toLocaleLowerCase("pt-BR").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
@@ -379,6 +396,11 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
       setCopied(true);
       setTimeout(() => setCopied(false), 1500);
     }
+  };
+
+  const copyLinkfyConfirmation = () => {
+    if (!linkfyConfirmation) return;
+    navigator.clipboard.writeText(linkfyConfirmation).then(() => toast.success("Mensagem copiada!"));
   };
 
   const submitLoss = () => {
@@ -614,6 +636,12 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
             >
               <Video size={12} />Agendar reunião
             </button>
+            {card.link_reuniao?.trim() && (
+              <div role="note" className="flex flex-1 basis-72 items-center gap-1.5 rounded-md border border-warning/30 bg-warning/10 px-3 py-1.5 text-[11px] text-warning">
+                <AlertTriangle size={12} className="shrink-0" />
+                <span>Reunião já criada pelo Linkfy na agenda do closer. Agendar de novo cria um segundo evento.</span>
+              </div>
+            )}
             <BotaoReengajarWhatsApp
               lead={{
                 id: card.id,
@@ -869,6 +897,18 @@ export function LeadDrawer({ card, tasks, open, onOpenChange, onUpdate, onMarkWo
                     <div className="flex-1">
                       <p className="text-[10px] text-muted-foreground uppercase tracking-wider mb-0.5">Reunião marcada para</p>
                       <p className="text-sm text-foreground">{new Date(card.data_reuniao).toLocaleString("pt-BR")}</p>
+                      <div className="mt-1.5 flex flex-wrap gap-2">
+                        {meetingLink && (
+                          <a href={meetingLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-xs text-primary hover:underline">
+                            <ExternalLink size={12} />Abrir reunião
+                          </a>
+                        )}
+                        {linkfyConfirmation && (
+                          <button type="button" onClick={copyLinkfyConfirmation} className="inline-flex items-center gap-1 text-xs text-emerald-500 hover:underline">
+                            <MessageSquare size={12} />Copiar mensagem
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
                 )}
