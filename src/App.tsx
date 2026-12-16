@@ -26,6 +26,7 @@ const Pool = lazy(() => import("@/pages/Pool"));
 const PendenciasPosVenda = lazy(() => import("@/pages/PendenciasPosVenda"));
 const Esquadrao = lazy(() => import("@/pages/Esquadrao"));
 const Criativos = lazy(() => import("@/pages/Criativos"));
+const Performance = lazy(() => import("@/pages/Performance"));
 const EquipeOnline = lazy(() => import("@/pages/EquipeOnline"));
 const CampanhasDisparo = lazy(() => import("@/pages/CampanhasDisparo"));
 const CampanhasMeta = lazy(() => import("@/pages/CampanhasMeta"));
@@ -258,6 +259,7 @@ const App = () => (
               <Route path="/copiloto" element={<Copiloto />} />
               <Route path="/campanhas" element={<RoleGuard roles={["admin"]}><CampanhasMeta /></RoleGuard>} />
               <Route path="/criativos" element={<RoleGuard roles={["admin"]}><Criativos /></RoleGuard>} />
+              <Route path="/performance" element={<RoleGuard roles={["admin"]}><Performance /></RoleGuard>} />
               <Route path="/esquadrao" element={<Esquadrao />} />
               <Route path="/perdas" element={<Perdas />} />
               <Route path="/pool" element={<Pool />} />

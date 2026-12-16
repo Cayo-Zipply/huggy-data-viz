@@ -13,6 +13,7 @@ const rpc = (fn: string, mes: string) => async () => {
 // Código das telas carregadas sob demanda (baixa o pedaço no hover).
 const CHUNKS: Record<string, () => Promise<unknown>> = {
   "/criativos": () => import("@/pages/Criativos"),
+  "/performance": () => import("@/pages/Performance"),
   "/esquadrao": () => import("@/pages/Esquadrao"),
   "/configuracoes": () => import("@/pages/Settings"),
   "/usuarios": () => import("@/pages/UserManagement"),

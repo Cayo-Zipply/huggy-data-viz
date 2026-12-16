@@ -1,3 +1,6 @@
+# Página Performance
+- [x] /performance no menu de Marketing (só admin): ritmo do mês, metas de trás para frente, parâmetros, funil por anúncio e atribuição. 8 testes e navegador com dados simulados passaram; funções reais do banco não conferidas (sem login).
+
 # Etiqueta de reunião no Pipe
 - [x] Etiqueta calculada por data_reuniao nas duas etapas de reunião, primeiro item das etiquetas; fuso São Paulo, Hoje/Amanhã, cores e tooltip. Sete testes e navegador com dados simulados passaram, incluindo remarcação; sem novas escritas ou alterações na sincronização. Não há visão em lista de leads no Pipe atual; dados reais não verificados.
 

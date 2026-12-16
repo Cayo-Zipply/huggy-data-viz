@@ -41,6 +41,7 @@ html {
     --success-foreground: 0 0% 100%;
 
     --warning: 38 80% 45%;
+    --info: 205 70% 42%;
     --warning-foreground: 0 0% 4%;
 
     --border: 29 20% 80%;
@@ -99,6 +100,7 @@ html {
     --success-foreground: 0 0% 4%;
 
     --warning: 38 75% 55%;
+    --info: 205 85% 70%;
     --warning-foreground: 0 0% 4%;
 
     --border: 0 0% 18%;
