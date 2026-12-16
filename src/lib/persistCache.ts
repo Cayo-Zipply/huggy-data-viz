@@ -1,7 +1,7 @@
 import { get, set, del } from "idb-keyval";
 
 // Versão do cache local: troque ao mudar o formato dos dados persistidos.
-export const APP_CACHE_BUSTER = "farol-cache-v1";
+export const APP_CACHE_BUSTER = "farol-cache-v2";
 export const CACHE_MAX_AGE = 24 * 60 * 60 * 1000;
 
 type Wrapped<T> = { buster: string; savedAt: number; data: T };

@@ -31,6 +31,8 @@ const diaLabel = (s: string) => { const d = parse(String(s).slice(0, 10)); retur
 const useResumo = (p: PeriodoFunil, camp: string | null, enabled = true) => useQuery({
     placeholderData: keepPreviousData,
   queryKey: ["mkt-criativos-resumo", p.desde, p.ate, camp],
+  refetchOnMount: "always",
+  refetchInterval: 60_000,
   enabled,
   queryFn: async () => {
     const { data, error } = await (supabase as any).rpc("mkt_criativos_resumo", { p_inicio: p.desde, p_fim: p.ate, p_campanha: camp });
@@ -69,6 +71,8 @@ export function MarketingOverview({ periodo, onPeriodoChange: setPeriodo }: { pe
   const lista = useQuery({
     placeholderData: keepPreviousData,
     queryKey: ["mkt-criativos", periodo.desde, periodo.ate, pCamp],
+    refetchOnMount: "always",
+    refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("mkt_criativos", { p_inicio: periodo.desde, p_fim: periodo.ate, p_campanha: pCamp });
       if (error) throw error;

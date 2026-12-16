@@ -89,6 +89,8 @@ function CriativosDesempenho() {
   const resumoQ = useQuery({
     placeholderData: keepPreviousData,
     queryKey: ["mkt-criativos-resumo", ini, fim, pCamp],
+    refetchOnMount: "always",
+    refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("mkt_criativos_resumo", { p_inicio: ini, p_fim: fim, p_campanha: pCamp });
       if (error) throw error;
@@ -98,6 +100,8 @@ function CriativosDesempenho() {
   const listQ = useQuery({
     placeholderData: keepPreviousData,
     queryKey: ["mkt-criativos", ini, fim, pCamp],
+    refetchOnMount: "always",
+    refetchInterval: 60_000,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("mkt_criativos", { p_inicio: ini, p_fim: fim, p_campanha: pCamp });
       if (error) throw error;
