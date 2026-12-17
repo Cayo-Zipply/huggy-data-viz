@@ -1,4 +1,6 @@
+import { useState } from "react";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
+import { ChevronDown } from "lucide-react";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,6 +18,7 @@ const br = (s: string) => s.split("-").reverse().join("/");
 /** "O que funciona": fn_perf_dimensao por ângulo, perfil, gancho, oferta ou filtro de dívida. */
 export function DimensaoSection({ periodoPagina, hoje, config }: { periodoPagina: { desde: string; ate: string }; hoje: string; config: Record<string, any> }) {
   const [params, setParams] = useSearchParams();
+  const [aberto, setAberto] = useState(true);
   const dim = dimensaoValida(params.get("dim"));
   const daPagina = params.get("fper") === "pagina";
   const periodo = daPagina ? periodoPagina : ultimosDias(90, hoje);
@@ -36,33 +39,40 @@ export function DimensaoSection({ periodoPagina, hoje, config }: { periodoPagina
   return (
     <section className="space-y-3" data-testid="perf-dimensao">
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-sm font-semibold text-foreground">O que funciona</h2>
-        <div role="group" aria-label="Agrupar por" className="flex flex-wrap rounded-md border border-border p-0.5">
+        <h2 className="mr-auto text-sm font-semibold text-foreground">
+          <button type="button" aria-expanded={aberto} aria-controls="perf-dimensao-conteudo" onClick={() => setAberto((v) => !v)} className="flex items-center gap-1.5 hover:text-primary">
+            O que funciona<ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", aberto && "rotate-180")} />
+          </button>
+        </h2>
+        {aberto && <>
+        <div role="group" aria-label="Agrupar por" className="flex flex-wrap rounded-md bg-card p-0.5">
           {DIMENSOES.map((d) => (
             <button key={d.k} type="button" aria-pressed={dim === d.k} onClick={() => set("dim", d.k === "angulo" ? null : d.k)}
               className={cn("px-2.5 py-1 text-xs rounded", dim === d.k ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>{d.l}</button>
           ))}
         </div>
-        <div role="group" aria-label="Período de O que funciona" className="flex rounded-md border border-border p-0.5">
+        <div role="group" aria-label="Período de O que funciona" className="flex rounded-md bg-card p-0.5">
           {([[false, "Últimos 90 dias"], [true, "Período da página"]] as const).map(([v, l]) => (
             <button key={l} type="button" aria-pressed={daPagina === v} onClick={() => set("fper", v ? "pagina" : null)}
               className={cn("px-2.5 py-1 text-xs rounded", daPagina === v ? "bg-primary/15 text-primary" : "text-muted-foreground hover:text-foreground")}>{l}</button>
           ))}
         </div>
+        </>}
       </div>
+      {aberto && <div id="perf-dimensao-conteudo" className="space-y-3">
       <p className="text-[11px] text-muted-foreground">{br(periodo.desde)} – {br(periodo.ate)}</p>
 
       {q.isError ? (
-        <div className="rounded-lg border border-border bg-card py-10 text-center space-y-2">
+        <div className="rounded-lg bg-card py-10 text-center space-y-2">
           <p className="text-sm text-muted-foreground">Não foi possível carregar esta visão.</p>
           <Button size="sm" variant="outline" onClick={() => q.refetch()}>Tentar de novo</Button>
         </div>
       ) : q.isLoading ? (
         <div className="space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
       ) : !rows.length ? (
-        <p className="rounded-lg border border-border bg-card py-10 text-center text-sm text-muted-foreground">Nenhum anúncio marcado no período.</p>
+        <p className="rounded-lg bg-card py-10 text-center text-sm text-muted-foreground">Nenhum anúncio marcado no período.</p>
       ) : (
-        <div className="rounded-lg border border-border bg-card overflow-x-auto">
+        <div className="rounded-lg bg-card overflow-x-auto">
           <table className="w-full min-w-[1280px] text-xs">
             <thead>
               <tr className="border-b border-border">
@@ -108,6 +118,7 @@ export function DimensaoSection({ periodoPagina, hoje, config }: { periodoPagina
           </table>
         </div>
       )}
+      </div>}
     </section>
   );
 }

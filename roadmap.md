@@ -1,4 +1,5 @@
 # Página Performance
+- [x] Quatro abas na URL (Mês, Anúncios, Resumo da semana, Gerar criativo) com o novo layout; só apresentação. 14 + 7 testes e navegador com dados simulados passaram; dados reais não conferidos (sem login).
 - [x] Abas "Performance" e "Gerar criativo": foco, geração com acompanhamento, sugestões com status/observação/anúncio e resultado, histórico com filtros e limite diário. 7 testes e navegador com dados simulados passaram; função gerar-criativo e tabelas reais não conferidas (sem login).
 - [x] /performance no menu de Marketing (só admin): ritmo do mês, metas de trás para frente, parâmetros, funil por anúncio e atribuição. 8 testes e navegador com dados simulados passaram; funções reais do banco não conferidas (sem login).
 

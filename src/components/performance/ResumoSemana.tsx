@@ -10,6 +10,7 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import { cn } from "@/lib/utils";
 import { acaoBrief, diaMes, lerBrief } from "@/lib/performance";
 
+const TITULO = "text-sm font-semibold text-foreground";
 const copiar = async (texto: string, ok: string) => {
   try { await navigator.clipboard.writeText(texto); toast.success(ok); } catch { toast.error("Não foi possível copiar."); }
 };
@@ -28,7 +29,7 @@ function Campo({ rotulo, valor }: { rotulo: string; valor: unknown }) {
 function CopyCard({ c }: { c: Record<string, any> }) {
   const [open, setOpen] = useState(false);
   return (
-    <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg border border-border bg-card">
+    <Collapsible open={open} onOpenChange={setOpen} className="rounded-lg bg-card">
       <CollapsibleTrigger className="flex w-full items-start justify-between gap-3 p-3 text-left">
         <span className="min-w-0">
           <span className="block text-sm font-medium text-foreground">{c.titulo || "Sem título"}</span>
@@ -56,9 +57,33 @@ function CopyCard({ c }: { c: Record<string, any> }) {
   );
 }
 
+function Decisao({ d }: { d: Record<string, any> }) {
+  const [open, setOpen] = useState(false);
+  const a = acaoBrief(d.acao);
+  const linha = (
+    <>
+      <span className={cn("w-28 shrink-0 rounded-full px-2 py-0.5 text-center text-[11px] font-semibold", a.classe)}>{a.texto}</span>
+      <span className="min-w-0 flex-1 text-sm font-semibold text-foreground">{d.alvo}</span>
+    </>
+  );
+  if (!d.por_que) return <li className="flex items-center gap-3 px-3 py-2.5">{linha}</li>;
+  return (
+    <li>
+      <Collapsible open={open} onOpenChange={setOpen}>
+        <CollapsibleTrigger className="flex w-full items-center gap-3 px-3 py-2.5 text-left hover:bg-muted/40">
+          {linha}
+          <ChevronDown className={cn("h-4 w-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </CollapsibleTrigger>
+        <CollapsibleContent className="px-3 pb-3 pl-[8.75rem] text-xs leading-relaxed text-muted-foreground">{d.por_que}</CollapsibleContent>
+      </Collapsible>
+    </li>
+  );
+}
+
 /** "Resumo da semana": só lê os últimos 8 registros enviados de mkt_briefs. */
 export function ResumoSemana() {
   const [params, setParams] = useSearchParams();
+  const [contexto, setContexto] = useState(false);
   const q = useQuery({
     queryKey: ["perf-briefs"],
     refetchOnMount: "always",
@@ -75,11 +100,11 @@ export function ResumoSemana() {
   const escolher = (id: string) => setParams((p) => { const n = new URLSearchParams(p); if (id === String(briefs[0]?.id)) n.delete("resumo"); else n.set("resumo", id); return n; }, { replace: true });
 
   return (
-    <section className="space-y-3" data-testid="perf-resumo">
+    <section className="mx-auto w-full max-w-[900px] space-y-10" data-testid="perf-resumo">
       <div className="flex flex-wrap items-end justify-between gap-2">
         <div>
-          <h2 className="text-sm font-semibold text-foreground">Resumo da semana{atual && <span className="font-normal text-muted-foreground"> · gerado em {diaMes(atual.created_at)}</span>}</h2>
-          <p className="text-[11px] text-muted-foreground">Sugestões geradas por IA a partir dos dados do Farol. Nada é alterado no Meta.</p>
+          <h2 className={TITULO}>Resumo da semana{atual && <span className="font-normal text-muted-foreground"> · gerado em {diaMes(atual.created_at)}</span>}</h2>
+          <p className="text-[11px] text-muted-foreground">Sugestões geradas por IA. Nada é alterado no Meta.</p>
         </div>
         {briefs.length > 1 && (
           <label className="flex items-center gap-1.5 text-[11px] text-muted-foreground">
@@ -92,57 +117,56 @@ export function ResumoSemana() {
       </div>
 
       {q.isLoading ? <Skeleton className="h-24" /> : q.isError ? (
-        <div className="rounded-lg border border-border bg-card py-8 text-center space-y-2">
+        <div className="rounded-lg bg-card py-8 text-center space-y-2">
           <p className="text-sm text-muted-foreground">Não foi possível carregar o resumo da semana.</p>
           <Button size="sm" variant="outline" onClick={() => q.refetch()}>Tentar de novo</Button>
         </div>
       ) : !atual ? (
-        <p className="rounded-lg border border-border bg-card py-8 text-center text-sm text-muted-foreground">O primeiro resumo sai na segunda às 8h45.</p>
+        <p className="rounded-lg bg-card py-8 text-center text-sm text-muted-foreground">O primeiro resumo sai na segunda às 8h45.</p>
       ) : (
-        <div className="space-y-3">
-          {b.recado && <p role="note" className="rounded-lg border border-warning/40 bg-warning/15 px-3 py-2 text-sm text-foreground">{b.recado}</p>}
-          <div className="grid gap-3 lg:grid-cols-2">
-            {b.resumo.length > 0 && (
-              <div className="rounded-lg border border-border bg-card p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">O que aconteceu</p>
-                <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-foreground">{b.resumo.map((r, i) => <li key={i}>{r}</li>)}</ul>
-              </div>
-            )}
-            {b.decisoes.length > 0 && (
-              <div className="rounded-lg border border-border bg-card p-3">
-                <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Decisões sugeridas</p>
-                <ul className="mt-1.5 space-y-2">
-                  {b.decisoes.map((d, i) => {
-                    const a = acaoBrief(d.acao);
-                    return (
-                      <li key={i} className="flex items-start gap-2 text-xs">
-                        <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", a.classe)}>{a.texto}</span>
-                        <span className="min-w-0"><span className="font-medium text-foreground">{d.alvo}</span>{d.por_que && <span className="block text-muted-foreground">{d.por_que}</span>}</span>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-          </div>
+        <>
+          {b.decisoes.length > 0 && (
+            <div className="space-y-3" data-testid="perf-resumo-decisoes">
+              <h3 className={TITULO}>Decisões sugeridas</h3>
+              <ul className="divide-y divide-border/60 rounded-lg bg-card">{b.decisoes.map((d, i) => <Decisao key={i} d={d} />)}</ul>
+            </div>
+          )}
+          {b.recado && (
+            <p role="note" className="border-l-2 border-warning pl-3 text-sm leading-relaxed text-foreground">
+              <span className="text-muted-foreground">Recado para o comercial: </span>{b.recado}
+            </p>
+          )}
           {b.perdas.length > 0 && (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-              {b.perdas.map((p, i) => (
-                <div key={i} className="rounded-lg border border-border bg-card p-3 space-y-1.5">
-                  <p className="text-xs font-semibold text-foreground">{p.grupo}</p>
-                  {p.leitura && <p className="text-xs leading-relaxed text-muted-foreground">{p.leitura}</p>}
-                  {p.o_que_a_copy_muda && <p className="text-xs leading-relaxed text-foreground"><span className="text-muted-foreground">O que a copy muda: </span>{p.o_que_a_copy_muda}</p>}
-                </div>
-              ))}
+            <div className="space-y-3" data-testid="perf-resumo-perdas">
+              <h3 className={TITULO}>Por que estamos perdendo</h3>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {b.perdas.map((p, i) => (
+                  <div key={i} className="rounded-lg bg-card p-3 space-y-1.5">
+                    <p className="text-xs font-semibold text-foreground">{p.grupo}</p>
+                    {p.leitura && <p className="text-xs leading-relaxed text-muted-foreground">{p.leitura}</p>}
+                    {p.o_que_a_copy_muda && <p className="text-xs leading-relaxed text-foreground"><span className="text-muted-foreground">O que a copy muda: </span>{p.o_que_a_copy_muda}</p>}
+                  </div>
+                ))}
+              </div>
             </div>
           )}
           {b.copies.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-[10px] uppercase tracking-wider text-muted-foreground">Copies para testar</p>
-              {b.copies.map((c, i) => <CopyCard key={i} c={c} />)}
+            <div className="space-y-3" data-testid="perf-resumo-copies">
+              <h3 className={TITULO}>Copies sugeridas</h3>
+              <div className="space-y-2">{b.copies.map((c, i) => <CopyCard key={i} c={c} />)}</div>
             </div>
           )}
-        </div>
+          {b.resumo.length > 0 && (
+            <Collapsible open={contexto} onOpenChange={setContexto} data-testid="perf-resumo-contexto">
+              <CollapsibleTrigger className={cn(TITULO, "flex items-center gap-1.5 hover:text-primary")}>
+                Ver contexto da semana<ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", contexto && "rotate-180")} />
+              </CollapsibleTrigger>
+              <CollapsibleContent>
+                <ul className="mt-3 list-disc space-y-1 rounded-lg bg-card py-3 pl-7 pr-3 text-xs leading-relaxed text-foreground">{b.resumo.map((r, i) => <li key={i}>{r}</li>)}</ul>
+              </CollapsibleContent>
+            </Collapsible>
+          )}
+        </>
       )}
     </section>
   );

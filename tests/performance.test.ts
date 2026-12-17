@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   periodoDoMes, ultimosDias, brl0, pctDeFracao, retornoX, statusMeta, totalAnuncios, ordenarAnuncios,
   coberturaAtribuicao, campoParaConfig, configParaCampo, acimaDoLimite, abaixoDoAlvo, statusFaturamento, marcaDoMes,
-  juntarContexto, dicaAcima500k, porQuePerde, listaMotivos, leituraDimensao, opcoesDeTags, tagParaSalvar, acaoBrief, lerBrief, diaMes, dimensaoValida,
+  juntarContexto, dicaAcima500k, porQuePerde, listaMotivos, leituraDimensao, opcoesDeTags, tagParaSalvar, acaoBrief, lerBrief, diaMes, dimensaoValida, abaDaPagina,
 } from "../src/lib/performance";
 
 describe("Performance", () => {
@@ -114,5 +114,13 @@ describe("Performance", () => {
     expect(diaMes("2026-12-14T11:45:00Z")).toBe("14/12");
     expect(diaMes("2026-12-15T01:00:00Z")).toBe("14/12");
     expect(diaMes("2026-12-14")).toBe("14/12");
+  });
+
+  test("aba da página vem da URL; sem valor ou valor desconhecido abre Mês", () => {
+    expect(abaDaPagina(null)).toBe("mes");
+    expect(abaDaPagina("anuncios")).toBe("anuncios");
+    expect(abaDaPagina("resumo")).toBe("resumo");
+    expect(abaDaPagina("criativo")).toBe("criativo");
+    expect(abaDaPagina("outra")).toBe("mes");
   });
 });

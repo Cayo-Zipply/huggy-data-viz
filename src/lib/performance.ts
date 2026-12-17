@@ -309,3 +309,14 @@ export function diaMes(v: unknown) {
   if (isNaN(d.getTime())) return s;
   return new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit" }).format(d);
 }
+
+// ── Abas da página (?aba=) ───────────────────────────────────────────────────
+export const ABAS = [
+  { k: "mes", l: "Mês" },
+  { k: "anuncios", l: "Anúncios" },
+  { k: "resumo", l: "Resumo da semana" },
+  { k: "criativo", l: "Gerar criativo" },
+] as const;
+/** Aba aberta a partir da URL; sem valor (ou valor desconhecido) abre "Mês". */
+export const abaDaPagina = (v: string | null | undefined) => ABAS.find((a) => a.k === v)?.k ?? "mes";
+

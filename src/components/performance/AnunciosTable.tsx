@@ -82,16 +82,16 @@ export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, 
   const total = useMemo(() => totalAnuncios(lista), [lista]);
 
   if (erro) return (
-    <div className="rounded-lg border border-border bg-card py-10 text-center space-y-2">
+    <div className="rounded-lg bg-card py-10 text-center space-y-2">
       <p className="text-sm text-muted-foreground">Não foi possível carregar os anúncios.</p>
       <Button size="sm" variant="outline" onClick={onRetry}>Tentar de novo</Button>
     </div>
   );
   if (loading) return <div className="space-y-2">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-12" />)}</div>;
-  if (!lista.length) return <p className="rounded-lg border border-border bg-card py-10 text-center text-sm text-muted-foreground">Nenhum anúncio no período.</p>;
+  if (!lista.length) return <p className="rounded-lg bg-card py-10 text-center text-sm text-muted-foreground">Nenhum anúncio no período.</p>;
 
   return (
-    <div className="rounded-lg border border-border bg-card overflow-x-auto">
+    <div className="rounded-lg bg-card overflow-x-auto">
       <table className="w-full min-w-[1880px] text-xs">
         <thead>
           <tr className="border-b border-border">
