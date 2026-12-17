@@ -93,7 +93,7 @@ export default function Performance() {
   const periodo = custom ? { desde: de as string, ate: ate as string } : atalho === "mes" ? doMes : ultimosDias(Number(atalho), hoje);
 
   const aba = abaDaPagina(params.get("aba"));
-  const naAnuncios = aba === "anuncios";
+  const naPerformance = aba === "performance";
   const soAtivos = params.get("ativos") === "1";
   const coluna = params.get("ordem") || "gasto";
   const dir: Direcao = params.get("dir") === "asc" ? "asc" : "desc";
@@ -121,7 +121,7 @@ export default function Performance() {
     queryKey: ["perf-anuncios", periodo.desde, periodo.ate],
     placeholderData: keepPreviousData,
     refetchOnMount: "always",
-    enabled: naAnuncios,
+    enabled: naPerformance,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("fn_perf_anuncios", { p_desde: periodo.desde, p_ate: periodo.ate });
       if (error) throw error;
@@ -132,7 +132,7 @@ export default function Performance() {
     queryKey: ["perf-anuncios-contexto", periodo.desde, periodo.ate],
     placeholderData: keepPreviousData,
     refetchOnMount: "always",
-    enabled: naAnuncios,
+    enabled: naPerformance,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("fn_perf_anuncios_contexto", { p_desde: periodo.desde, p_ate: periodo.ate });
       if (error) throw error;
@@ -143,7 +143,7 @@ export default function Performance() {
   const coberturaQ = useQuery({
     queryKey: ["perf-cobertura", 30],
     refetchOnMount: "always",
-    enabled: naAnuncios,
+    enabled: naPerformance,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("mkt_atribuicao_cobertura", { p_dias: 30 });
       if (error) throw error;
@@ -163,19 +163,19 @@ export default function Performance() {
   return (
     <div className="min-h-screen bg-background p-3 sm:p-4 lg:p-8">
       <ScreenRefreshing keys={KEYS} />
-      <div className="max-w-7xl mx-auto space-y-10">
+      <div className="max-w-7xl mx-auto space-y-12">
         <div role="tablist" aria-label="Seções da página" className="flex gap-1 overflow-x-auto border-b border-border">
           {ABAS.map((a) => (
-            <button key={a.k} type="button" role="tab" aria-selected={aba === a.k} onClick={() => set((n) => { if (a.k === "mes") n.delete("aba"); else n.set("aba", a.k); })}
+            <button key={a.k} type="button" role="tab" aria-selected={aba === a.k} onClick={() => set((n) => { if (a.k === "performance") n.delete("aba"); else n.set("aba", a.k); })}
               className={cn("-mb-px whitespace-nowrap border-b-2 px-3 py-2 text-sm font-medium", aba === a.k ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{a.l}</button>
           ))}
         </div>
 
-        {(aba === "mes" || aba === "anuncios") && (
+        {naPerformance && (
           <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
             <div>
               <h1 className="font-serif-display text-2xl text-foreground">Performance</h1>
-              <p className="text-xs text-muted-foreground">{br(doMes.desde)} – {br(doMes.ate)} · {aba === "mes" ? "ritmo do mês e metas" : "funil por anúncio e o que funciona"}</p>
+              <p className="text-xs text-muted-foreground">{br(doMes.desde)} – {br(doMes.ate)} · ritmo do mês, metas e anúncios</p>
             </div>
             <div className="flex items-center gap-2">
               <div className="flex items-center rounded-md bg-card">
@@ -188,7 +188,7 @@ export default function Performance() {
           </div>
         )}
 
-        {aba === "mes" && (mesQ.isError ? (
+        {naPerformance && (mesQ.isError ? (
           <div className="rounded-lg bg-card py-10 text-center space-y-2">
             <p className="text-sm text-muted-foreground">Não foi possível carregar os números do mês.</p>
             <Button size="sm" variant="outline" onClick={() => mesQ.refetch()}>Tentar de novo</Button>
@@ -201,6 +201,7 @@ export default function Performance() {
                 <Card titulo="Faturamento" loading={carregando} valor={brl0(real.faturamento)} de={`de ${brl0(meta.faturamento)}`}
                   selo={statusFaturamento(ritmo.status_faturamento)} barra={{ pct: progresso(real.faturamento, meta.faturamento), marca }}
                   dica={[`Esperado até hoje: ${brl0(ritmo.faturamento_esperado_hoje)}`, `No ritmo atual, fecha em ${brl0(ritmo.faturamento_projetado)}`]} />
+                <Card titulo="Contratos" loading={carregando} valor={num0(real.contratos)} de={`de ${num0(rev.contratos)}`} dica={[`Projeção: ${num0(ritmo.contratos_projetados)}`]} />
                 {semVerba ? (
                   <Card titulo="Verba" loading={carregando} valor={brl0(real.gasto)} dica={[ritmo.gasto_projetado != null && `No ritmo atual, gasta ${brl0(ritmo.gasto_projetado)}`]}>
                     <button type="button" onClick={() => setParametros(true)} className="mt-1.5 text-xs font-medium text-primary underline-offset-4 hover:underline">Defina a verba do mês</button>
@@ -209,14 +210,16 @@ export default function Performance() {
                   <Card titulo="Verba" loading={carregando} valor={brl0(real.gasto)} de={`de ${brl0(cfg.verba_mes)}`}
                     barra={{ pct: progresso(real.gasto, cfg.verba_mes), marca }} dica={[`No ritmo atual, gasta ${brl0(ritmo.gasto_projetado)}`]} />
                 )}
-                <Card titulo="Contratos" loading={carregando} valor={num0(real.contratos)} de={`de ${num0(rev.contratos)}`} dica={[`Projeção: ${num0(ritmo.contratos_projetados)}`]} />
-                <Card titulo="Reuniões realizadas" loading={carregando} valor={num0(real.realizadas)} de={`de ${num0(rev.realizadas)}`} />
-                <Card titulo="Reuniões agendadas" loading={carregando} valor={num0(real.marcadas)} de={`de ${num0(rev.agendadas)}`}
+                <Card titulo="Gasto por contrato" loading={carregando} valor={brl0(real.cac)} de={`teto ${brl0(cfg.cac_teto)}`} ruim={acimaDoLimite(real.cac, cfg.cac_teto)} dica={[retornoPorReal(real.roas)]}>
+                  <p className="mt-1.5 truncate text-[11px] text-muted-foreground tabular-nums" data-testid="perf-custo-realizada">
+                    Custo por reunião realizada: <span className={acimaDoLimite(real.custo_realizada, cfg.custo_realizada_teto) ? "font-semibold text-destructive" : "text-foreground"}>{brl0(real.custo_realizada)}</span> · teto {brl0(cfg.custo_realizada_teto)}
+                  </p>
+                </Card>
+                <Card titulo="Agendadas" loading={carregando} valor={num0(real.marcadas)} de={`de ${num0(rev.agendadas)}`}
                   dica={[real.marcadas_futuras != null && `Mais ${num0(real.marcadas_futuras)} já marcadas para os próximos dias`]} />
+                <Card titulo="Realizadas" loading={carregando} valor={num0(real.realizadas)} de={`de ${num0(rev.realizadas)}`} />
                 <Card titulo="No-show" loading={carregando} valor={pctDeFracao(real.no_show_pct)} de={`alvo ${pctDeFracao(cfg.no_show_alvo)}`} ruim={acimaDoLimite(real.no_show_pct, cfg.no_show_alvo)} />
                 <Card titulo="Fechamento" loading={carregando} valor={pctDeFracao(real.fechamento_pct)} de={`alvo ${pctDeFracao(cfg.fechamento_alvo)}`} ruim={abaixoDoAlvo(real.fechamento_pct, cfg.fechamento_alvo)} />
-                <Card titulo="Custo por reunião realizada" loading={carregando} valor={brl0(real.custo_realizada)} de={`teto ${brl0(cfg.custo_realizada_teto)}`} ruim={acimaDoLimite(real.custo_realizada, cfg.custo_realizada_teto)} />
-                <Card titulo="Gasto por contrato" loading={carregando} valor={brl0(real.cac)} de={`teto ${brl0(cfg.cac_teto)}`} ruim={acimaDoLimite(real.cac, cfg.cac_teto)} dica={[retornoPorReal(real.roas)]} />
               </div>
             </section>
 
@@ -246,7 +249,7 @@ export default function Performance() {
           </>
         ))}
 
-        {aba === "anuncios" && (
+        {naPerformance && (
           <>
             <section className="space-y-3">
               <div className="flex flex-wrap items-center gap-3">

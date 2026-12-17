@@ -152,14 +152,14 @@ export function ResumoSemana() {
           )}
           {b.copies.length > 0 && (
             <div className="space-y-3" data-testid="perf-resumo-copies">
-              <h3 className={TITULO}>Copies sugeridas</h3>
+              <h3 className={TITULO}>Copies para testar</h3>
               <div className="space-y-2">{b.copies.map((c, i) => <CopyCard key={i} c={c} />)}</div>
             </div>
           )}
           {b.resumo.length > 0 && (
             <Collapsible open={contexto} onOpenChange={setContexto} data-testid="perf-resumo-contexto">
               <CollapsibleTrigger className={cn(TITULO, "flex items-center gap-1.5 hover:text-primary")}>
-                Ver contexto da semana<ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", contexto && "rotate-180")} />
+                Contexto da semana<ChevronDown className={cn("h-4 w-4 text-muted-foreground transition-transform", contexto && "rotate-180")} />
               </CollapsibleTrigger>
               <CollapsibleContent>
                 <ul className="mt-3 list-disc space-y-1 rounded-lg bg-card py-3 pl-7 pr-3 text-xs leading-relaxed text-foreground">{b.resumo.map((r, i) => <li key={i}>{r}</li>)}</ul>

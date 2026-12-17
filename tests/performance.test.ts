@@ -116,11 +116,13 @@ describe("Performance", () => {
     expect(diaMes("2026-12-14")).toBe("14/12");
   });
 
-  test("aba da página vem da URL; sem valor ou valor desconhecido abre Mês", () => {
-    expect(abaDaPagina(null)).toBe("mes");
-    expect(abaDaPagina("anuncios")).toBe("anuncios");
+  test("aba da página vem da URL; sem valor ou valor desconhecido abre Performance", () => {
+    expect(abaDaPagina(null)).toBe("performance");
+    expect(abaDaPagina("performance")).toBe("performance");
+    expect(abaDaPagina("anuncios")).toBe("performance");
+    expect(abaDaPagina("mes")).toBe("performance");
     expect(abaDaPagina("resumo")).toBe("resumo");
     expect(abaDaPagina("criativo")).toBe("criativo");
-    expect(abaDaPagina("outra")).toBe("mes");
+    expect(abaDaPagina("outra")).toBe("performance");
   });
 });
