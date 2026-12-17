@@ -12,6 +12,7 @@ import { AnunciosTable } from "@/components/performance/AnunciosTable";
 import { ParametrosSheet } from "@/components/performance/ParametrosSheet";
 import { DimensaoSection } from "@/components/performance/DimensaoSection";
 import { ResumoSemana } from "@/components/performance/ResumoSemana";
+import { GerarCriativo } from "@/components/performance/GerarCriativo";
 import {
   abaixoDoAlvo, acimaDoLimite, brl0, coberturaAtribuicao, diaValido, hojeSP, juntarContexto, marcaDoMes, mesValido, mesVizinho, num0,
   pct0, pctDeFracao, periodoDoMes, progresso, retornoPorReal, rotuloMes, statusFaturamento, ultimosDias,
@@ -79,6 +80,7 @@ export default function Performance() {
   const atalho = custom ? "datas" : per === "7" || per === "14" ? per : "mes";
   const periodo = custom ? { desde: de as string, ate: ate as string } : atalho === "mes" ? doMes : ultimosDias(Number(atalho), hoje);
 
+  const gerar = params.get("aba") === "gerar";
   const soAtivos = params.get("ativos") === "1";
   const coluna = params.get("ordem") || "gasto";
   const dir: Direcao = params.get("dir") === "asc" ? "asc" : "desc";
@@ -106,6 +108,7 @@ export default function Performance() {
     queryKey: ["perf-anuncios", periodo.desde, periodo.ate],
     placeholderData: keepPreviousData,
     refetchOnMount: "always",
+    enabled: !gerar,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("fn_perf_anuncios", { p_desde: periodo.desde, p_ate: periodo.ate });
       if (error) throw error;
@@ -116,6 +119,7 @@ export default function Performance() {
     queryKey: ["perf-anuncios-contexto", periodo.desde, periodo.ate],
     placeholderData: keepPreviousData,
     refetchOnMount: "always",
+    enabled: !gerar,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("fn_perf_anuncios_contexto", { p_desde: periodo.desde, p_ate: periodo.ate });
       if (error) throw error;
@@ -126,6 +130,7 @@ export default function Performance() {
   const coberturaQ = useQuery({
     queryKey: ["perf-cobertura", 30],
     refetchOnMount: "always",
+    enabled: !gerar,
     queryFn: async () => {
       const { data, error } = await (supabase as any).rpc("mkt_atribuicao_cobertura", { p_dias: 30 });
       if (error) throw error;
@@ -146,6 +151,16 @@ export default function Performance() {
     <div className="min-h-screen bg-background p-3 sm:p-4 lg:p-8">
       <ScreenRefreshing keys={KEYS} />
       <div className="max-w-7xl mx-auto space-y-8">
+        <div role="tablist" aria-label="Seções da página" className="flex gap-1 border-b border-border">
+          {([["performance", "Performance"], ["gerar", "Gerar criativo"]] as const).map(([k, l]) => {
+            const ativa = (k === "gerar") === gerar;
+            return (
+              <button key={k} type="button" role="tab" aria-selected={ativa} onClick={() => set((n) => { if (k === "gerar") n.set("aba", "gerar"); else n.delete("aba"); })}
+                className={cn("-mb-px border-b-2 px-3 py-2 text-sm font-medium", ativa ? "border-primary text-primary" : "border-transparent text-muted-foreground hover:text-foreground")}>{l}</button>
+            );
+          })}
+        </div>
+        {gerar ? <GerarCriativo config={cfg} /> : (<>
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
           <div>
             <h1 className="font-serif-display text-2xl text-foreground">Performance</h1>
@@ -270,6 +285,7 @@ export default function Performance() {
             </p>
           )}
         </footer>
+        </>)}
       </div>
       <ParametrosSheet open={parametros} onOpenChange={setParametros} mes={mes} />
     </div>
