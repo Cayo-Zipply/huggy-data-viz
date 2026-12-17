@@ -28,7 +28,7 @@ export function focoParaEnvio(f: FocoForm) {
   };
 }
 
-export type RespostaGeracao = { tipo: "gerando"; pedidoId: string } | { tipo: "erro"; mensagem: string };
+export type RespostaGeracao = { tipo: "gerando"; pedidoId: string; emAndamento: boolean } | { tipo: "erro"; mensagem: string };
 
 /** Interpreta a resposta de gerar-criativo (status HTTP + corpo). */
 export function lerRespostaGeracao(status: number, corpo: unknown): RespostaGeracao {
@@ -37,7 +37,7 @@ export function lerRespostaGeracao(status: number, corpo: unknown): RespostaGera
   if (!c || typeof c !== "object") c = {};
   if (status === 401 || status === 403) return { tipo: "erro", mensagem: "Só administradores podem gerar criativos" };
   if (status === 429) return { tipo: "erro", mensagem: txt(c.erro) || "Limite de gerações por dia atingido." };
-  if (c.pedido_id != null && txt(c.pedido_id)) return { tipo: "gerando", pedidoId: txt(c.pedido_id) };
+  if (c.pedido_id != null && txt(c.pedido_id)) return { tipo: "gerando", pedidoId: txt(c.pedido_id), emAndamento: !!c.em_andamento };
   return { tipo: "erro", mensagem: "Não foi possível gerar as sugestões. Tente de novo." };
 }
 
@@ -95,12 +95,13 @@ export function contarPorPedido(sugestoes: { pedido_id?: unknown; status?: unkno
 
 export const contarPalavras = (texto: unknown) => (txt(texto) ? txt(texto).split(/\s+/).length : 0);
 
-/** Únicos campos que o admin altera numa sugestão. */
+/** Únicos campos que o admin altera numa sugestão; o anúncio só fica ligado enquanto ela está "gravada". */
 export function sugestaoParaSalvar(c: { status: string; observacao: string; ad_id: string }, userId: string, agora = new Date()) {
+  const status = STATUS_SUGESTAO.some((x) => x.k === c.status) ? c.status : "nova";
   return {
-    status: STATUS_SUGESTAO.some((x) => x.k === c.status) ? c.status : "nova",
+    status,
     observacao: txt(c.observacao) || null,
-    ad_id: txt(c.ad_id) || null,
+    ad_id: status === "gravada" ? txt(c.ad_id) || null : null,
     atualizado_em: agora.toISOString(),
     atualizado_por: userId,
   };

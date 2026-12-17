@@ -13,8 +13,8 @@ describe("Gerar criativo", () => {
   });
 
   test("resposta da função: 202, em andamento, 429, 401 e 403", () => {
-    expect(lerRespostaGeracao(202, { pedido_id: "p1" })).toEqual({ tipo: "gerando", pedidoId: "p1" });
-    expect(lerRespostaGeracao(200, { em_andamento: true, pedido_id: "p2" })).toEqual({ tipo: "gerando", pedidoId: "p2" });
+    expect(lerRespostaGeracao(202, { pedido_id: "p1" })).toEqual({ tipo: "gerando", pedidoId: "p1", emAndamento: false });
+    expect(lerRespostaGeracao(200, { em_andamento: true, pedido_id: "p2" })).toEqual({ tipo: "gerando", pedidoId: "p2", emAndamento: true });
     expect(lerRespostaGeracao(429, { erro: "limite de 10 gerações por dia atingido" })).toEqual({ tipo: "erro", mensagem: "limite de 10 gerações por dia atingido" });
     expect(lerRespostaGeracao(401, {})).toEqual({ tipo: "erro", mensagem: "Só administradores podem gerar criativos" });
     expect(lerRespostaGeracao(403, { pedido_id: "x" })).toEqual({ tipo: "erro", mensagem: "Só administradores podem gerar criativos" });
@@ -47,6 +47,8 @@ describe("Gerar criativo", () => {
     const agora = new Date("2026-12-17T13:00:00Z");
     expect(sugestaoParaSalvar({ status: "gravada", observacao: " ok ", ad_id: "a1" }, "u1", agora))
       .toEqual({ status: "gravada", observacao: "ok", ad_id: "a1", atualizado_em: "2026-12-17T13:00:00.000Z", atualizado_por: "u1" });
+    expect(sugestaoParaSalvar({ status: "descartada", observacao: "", ad_id: "a1" }, "u1", agora).ad_id).toBeNull();
+    expect(sugestaoParaSalvar({ status: "aprovada", observacao: "", ad_id: "a1" }, "u1", agora).ad_id).toBeNull();
     expect(sugestaoParaSalvar({ status: "publicada", observacao: "", ad_id: "" }, "u1", agora)).toMatchObject({ status: "nova", observacao: null, ad_id: null });
   });
 

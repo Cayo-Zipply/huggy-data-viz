@@ -54,7 +54,7 @@ export function SugestaoCard({ s, resultado, config }: { s: Record<string, any>;
     },
     onError: () => { setCampos(salvo); toast.error("Não foi possível salvar a sugestão. Tente de novo."); },
   });
-  const marcar = (status: string) => { const novo = { ...campos, status }; setCampos(novo); salvar.mutate(novo); };
+  const marcar = (status: string) => { const novo = { ...campos, status, ad_id: status === "gravada" ? campos.ad_id : "" }; setCampos(novo); salvar.mutate(novo); };
 
   const r = resultado;
   return (

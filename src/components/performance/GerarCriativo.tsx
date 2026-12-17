@@ -198,7 +198,7 @@ export function GerarCriativo({ config }: { config: Record<string, any> }) {
     onSuccess: (r, foco) => {
       if (r.tipo === "erro") { setAviso(r.mensagem); return; }
       // Só um pedido novo conta os 6 minutos a partir do clique; um já em andamento conta da criação.
-      if (r.pedidoId !== pedidoId) setCliques((c) => ({ ...c, [r.pedidoId]: Date.now() }));
+      if (!r.emAndamento) setCliques((c) => ({ ...c, [r.pedidoId]: Date.now() }));
       qc.removeQueries({ queryKey: ["criativo-pedido", r.pedidoId] });
       set((n) => { n.set("pedido", r.pedidoId); n.delete("sug"); });
       ["criativo-pedidos", "criativo-hoje"].forEach((k) => qc.invalidateQueries({ queryKey: [k] }));
