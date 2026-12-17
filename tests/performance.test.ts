@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   periodoDoMes, ultimosDias, brl0, pctDeFracao, retornoX, statusMeta, totalAnuncios, ordenarAnuncios,
   coberturaAtribuicao, campoParaConfig, configParaCampo, acimaDoLimite, abaixoDoAlvo, statusFaturamento, marcaDoMes,
+  juntarContexto, dicaAcima500k, porQuePerde, listaMotivos, leituraDimensao, opcoesDeTags, tagParaSalvar, acaoBrief, lerBrief, diaMes, dimensaoValida,
 } from "../src/lib/performance";
 
 describe("Performance", () => {
@@ -63,5 +64,55 @@ describe("Performance", () => {
     expect(statusFaturamento("adiantado")?.texto).toBe("Adiantado");
     expect(marcaDoMes(0.52)).toBe(52);
     expect(marcaDoMes(52)).toBe(52);
+  });
+
+  test("contexto entra pelo ad_id sem trocar os números do funil", () => {
+    const r = juntarContexto([{ ad_id: 1, gasto: 100 }, { ad_id: 2, gasto: 50 }], [{ ad_id: "1", angulo: "Dor", gasto: 999 }]);
+    expect(r[0]).toMatchObject({ angulo: "Dor", gasto: 100 });
+    expect(r[1].angulo).toBeUndefined();
+  });
+
+  test("acima de R$ 500 mil e por que perde", () => {
+    expect(dicaAcima500k({ acima_500k: 4, qualificados: 27 })).toBe("4 de 27 leads qualificados");
+    expect(porQuePerde({ motivo_top: "Desqualificado", motivo_top_pct: 37, perdas_com_motivo: 8 })).toEqual({ texto: "Desqualificado · 37%", poucas: false });
+    expect(porQuePerde({ motivo_top: "Desqualificado", motivo_top_pct: 100, perdas_com_motivo: 2 })).toEqual({ texto: "poucas perdas", poucas: true });
+    expect(listaMotivos([{ grupo: "Preço", n: 2 }, { grupo: "Desqualificado", n: 5 }])[0].grupo).toBe("Desqualificado");
+    expect(listaMotivos(null)).toEqual([]);
+  });
+
+  test("O que funciona: vale reativar e amostra pequena", () => {
+    expect(leituraDimensao({ anuncios_ativos: 0, cac: 800, contratos: 5 }, 1000)).toEqual({ valeReativar: true, amostraPequena: false });
+    expect(leituraDimensao({ anuncios_ativos: 2, cac: 800, contratos: 5 }, 1000).valeReativar).toBe(false);
+    expect(leituraDimensao({ anuncios_ativos: 0, cac: 1200, contratos: 5 }, 1000).valeReativar).toBe(false);
+    expect(leituraDimensao({ anuncios_ativos: 0, cac: null, contratos: 0 }, 1000)).toEqual({ valeReativar: false, amostraPequena: true });
+    expect(leituraDimensao({ anuncios_ativos: 1, cac: 500, contratos: 2 }, 1000).amostraPequena).toBe(true);
+    expect(dimensaoValida("oferta")).toBe("oferta");
+    expect(dimensaoValida("xyz")).toBe("angulo");
+  });
+
+  test("marcações: opções sem repetir e gravação sempre manual", () => {
+    expect(opcoesDeTags([{ angulo: "Dor" }, { angulo: " dor " }, { angulo: "Alívio", gancho: "Pergunta" }, { angulo: null }]))
+      .toMatchObject({ angulo: ["Alívio", "Dor"], gancho: ["Pergunta"], oferta: [] });
+    const linha = tagParaSalvar("123", { angulo: " Dor ", avatar: "", gancho: "Pergunta", observacao: "ok" }, "user-1", new Date("2026-12-17T12:00:00Z"));
+    expect(linha).toEqual({
+      ad_id: "123", angulo: "Dor", avatar: null, gancho: "Pergunta", oferta: null, filtro_divida: null, observacao: "ok",
+      origem: "manual", atualizado_em: "2026-12-17T12:00:00.000Z", atualizado_por: "user-1",
+    });
+  });
+
+  test("resumo da semana: etiquetas e leitura tolerante do conteúdo", () => {
+    expect(acaoBrief("cortar").texto).toBe("Cortar");
+    expect(acaoBrief("escalar").texto).toBe("Dar mais verba");
+    expect(acaoBrief("testar").texto).toBe("Testar");
+    expect(acaoBrief("manter").texto).toBe("Manter");
+    expect(acaoBrief("corrigir_comercial").texto).toBe("Comercial");
+    expect(lerBrief(null)).toEqual({ resumo: [], decisoes: [], perdas: [], recado: "", copies: [] });
+    const b = lerBrief({ resumo: ["a", ""], decisoes: [{ acao: "cortar" }], recado_comercial: "  ", copies: [{ titulo: "t" }] });
+    expect(b.resumo).toEqual(["a"]);
+    expect(b.recado).toBe("");
+    expect(b.copies).toHaveLength(1);
+    expect(diaMes("2026-12-14T11:45:00Z")).toBe("14/12");
+    expect(diaMes("2026-12-15T01:00:00Z")).toBe("14/12");
+    expect(diaMes("2026-12-14")).toBe("14/12");
   });
 });

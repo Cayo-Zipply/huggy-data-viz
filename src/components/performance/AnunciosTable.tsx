@@ -4,14 +4,19 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { TagForm } from "@/components/performance/TagForm";
 import {
-  SUGESTOES, anuncioAtivo, brl0, num0, ordenarAnuncios, pct0, retornoX, statusMeta, totalAnuncios,
+  SUGESTOES, anuncioAtivo, brl0, dicaAcima500k, listaMotivos, num0, opcoesDeTags, ordenarAnuncios, pct0, porQuePerde, retornoX, statusMeta, totalAnuncios,
   type Anuncio, type Direcao,
 } from "@/lib/performance";
 
 const COLUNAS: { k: string; l: string; num?: boolean }[] = [
   { k: "criativo", l: "Anúncio" },
   { k: "status_meta", l: "Status" },
+  { k: "angulo", l: "Ângulo" },
+  { k: "gancho", l: "Gancho" },
   { k: "gasto", l: "Gasto", num: true },
   { k: "conversas", l: "Conversas", num: true },
   { k: "leads", l: "Leads", num: true },
@@ -24,8 +29,14 @@ const COLUNAS: { k: string; l: string; num?: boolean }[] = [
   { k: "custo_realizada", l: "R$/realizada", num: true },
   { k: "cac", l: "R$/contrato", num: true },
   { k: "roas", l: "Retorno", num: true },
+  { k: "acima_500k_pct", l: "Acima de R$ 500 mil", num: true },
+  { k: "ticket_medio", l: "Ticket", num: true },
+  { k: "motivo_top", l: "Por que perde" },
   { k: "sugestao", l: "Sugestão" },
 ];
+/** Colunas do funil (somadas na linha de total). */
+const FUNIL = COLUNAS.filter((c) => c.num && c.k !== "acima_500k_pct" && c.k !== "ticket_medio");
+const TD = "px-2.5 py-2 text-right tabular-nums whitespace-nowrap";
 
 function celula(k: string, a: Record<string, any>) {
   switch (k) {
@@ -36,10 +47,30 @@ function celula(k: string, a: Record<string, any>) {
   }
 }
 
-export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, dir, onOrdenar }: {
+export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, dir, onOrdenar, contexto }: {
   rows: Anuncio[]; loading: boolean; erro: boolean; onRetry: () => void; soAtivos: boolean;
   coluna: string; dir: Direcao; onOrdenar: (coluna: string) => void;
+  /** Estado de fn_perf_anuncios_contexto: enquanto não chega, as colunas de contexto mostram "—". */
+  contexto: "ok" | "carregando" | "erro";
 }) {
+  // Marcações salvas: alimentam as opções do formulário e o aviso "sugerido pela IA".
+  const tagsQ = useQuery({
+    queryKey: ["perf-tags"],
+    refetchOnMount: "always",
+    queryFn: async () => {
+      const todas: Anuncio[] = [];
+      for (let de = 0; ; de += 1000) {
+        const { data, error } = await (supabase as any).from("mkt_criativo_tags").select("*").order("ad_id").range(de, de + 999);
+        if (error) throw error;
+        todas.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      return todas;
+    },
+  });
+  const opcoes = useMemo(() => opcoesDeTags(tagsQ.data), [tagsQ.data]);
+  const tagPorAd = useMemo(() => new Map((tagsQ.data ?? []).map((t) => [String(t.ad_id), t])), [tagsQ.data]);
+  const semContexto = contexto !== "ok";
   const lista = useMemo(() => ordenarAnuncios(soAtivos ? rows.filter(anuncioAtivo) : rows, coluna, dir), [rows, soAtivos, coluna, dir]);
   const total = useMemo(() => totalAnuncios(lista), [lista]);
 
@@ -54,7 +85,7 @@ export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, 
 
   return (
     <div className="rounded-lg border border-border bg-card overflow-x-auto">
-      <table className="w-full min-w-[1320px] text-xs">
+      <table className="w-full min-w-[1880px] text-xs">
         <thead>
           <tr className="border-b border-border">
             {COLUNAS.map((c) => (
@@ -71,9 +102,9 @@ export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, 
         <tbody>
           <tr data-testid="perf-total" className="border-b border-border bg-primary/10 font-semibold text-foreground">
             <td className="px-2.5 py-2">Total · {lista.length} {lista.length === 1 ? "anúncio" : "anúncios"}</td>
-            <td />
-            {COLUNAS.slice(2, -1).map((c) => <td key={c.k} className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">{celula(c.k, total)}</td>)}
-            <td />
+            <td /><td /><td />
+            {FUNIL.map((c) => <td key={c.k} className={TD}>{celula(c.k, total)}</td>)}
+            <td /><td /><td /><td />
           </tr>
           {lista.map((a, i) => {
             const s = SUGESTOES[String(a.sugestao ?? "")];
@@ -96,7 +127,43 @@ export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, 
                     <span className={cn("h-1.5 w-1.5 rounded-full", anuncioAtivo(a) ? "bg-success" : "bg-muted-foreground")} />{statusMeta(a.status_meta)}
                   </span>
                 </td>
-                {COLUNAS.slice(2, -1).map((c) => <td key={c.k} className="px-2.5 py-2 text-right tabular-nums whitespace-nowrap">{celula(c.k, a)}</td>)}
+                <td className="px-2.5 py-2 whitespace-nowrap">
+                  {semContexto || a.ad_id == null ? <span className="text-muted-foreground">—</span> : <TagForm anuncio={a} tag={tagPorAd.get(String(a.ad_id))} opcoes={opcoes} />}
+                </td>
+                <td className="px-2.5 py-2 whitespace-nowrap">
+                  {semContexto ? <span className="text-muted-foreground">—</span> : (
+                    <span className={cn("inline-block max-w-[150px] truncate rounded-full px-2 py-0.5 align-middle text-[11px] font-medium", a.gancho ? "bg-primary/15 text-primary" : "bg-muted text-muted-foreground")} title={a.gancho || undefined}>
+                      {String(a.gancho ?? "").trim() || "Sem marcação"}
+                    </span>
+                  )}
+                </td>
+                {FUNIL.map((c) => <td key={c.k} className={TD}>{celula(c.k, a)}</td>)}
+                <td className={TD}>
+                  {semContexto || a.acima_500k_pct == null ? "—" : dicaAcima500k(a) ? (
+                    <Tooltip>
+                      <TooltipTrigger asChild><span tabIndex={0} className="cursor-help">{pct0(a.acima_500k_pct)}</span></TooltipTrigger>
+                      <TooltipContent>{dicaAcima500k(a)}</TooltipContent>
+                    </Tooltip>
+                  ) : pct0(a.acima_500k_pct)}
+                </td>
+                <td className={TD}>{semContexto ? "—" : brl0(a.ticket_medio)}</td>
+                <td className="px-2.5 py-2 whitespace-nowrap">
+                  {semContexto ? <span className="text-muted-foreground">—</span> : (() => {
+                    const perde = porQuePerde(a);
+                    const motivos = listaMotivos(a.motivos);
+                    if (perde.poucas) return <span className="text-muted-foreground">{perde.texto}</span>;
+                    if (!a.o_que_a_copy_faz && !motivos.length) return perde.texto;
+                    return (
+                      <Tooltip>
+                        <TooltipTrigger asChild><span tabIndex={0} className="cursor-help">{perde.texto}</span></TooltipTrigger>
+                        <TooltipContent className="max-w-xs space-y-1.5">
+                          {a.o_que_a_copy_faz && <p>{a.o_que_a_copy_faz}</p>}
+                          {motivos.length > 0 && <ul>{motivos.map((m) => <li key={m.grupo}>{m.grupo}: {num0(m.n)}</li>)}</ul>}
+                        </TooltipContent>
+                      </Tooltip>
+                    );
+                  })()}
+                </td>
                 <td className="px-2.5 py-2 whitespace-nowrap">
                   {s ? (
                     a.motivo ? (

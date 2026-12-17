@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { ArrowRight, ChevronLeft, ChevronRight, SlidersHorizontal } from "lucide-react";
@@ -10,13 +10,15 @@ import { cn } from "@/lib/utils";
 import { ScreenRefreshing } from "@/components/ScreenRefreshing";
 import { AnunciosTable } from "@/components/performance/AnunciosTable";
 import { ParametrosSheet } from "@/components/performance/ParametrosSheet";
+import { DimensaoSection } from "@/components/performance/DimensaoSection";
+import { ResumoSemana } from "@/components/performance/ResumoSemana";
 import {
-  abaixoDoAlvo, acimaDoLimite, brl0, coberturaAtribuicao, diaValido, hojeSP, marcaDoMes, mesValido, mesVizinho, num0,
+  abaixoDoAlvo, acimaDoLimite, brl0, coberturaAtribuicao, diaValido, hojeSP, juntarContexto, marcaDoMes, mesValido, mesVizinho, num0,
   pct0, pctDeFracao, periodoDoMes, progresso, retornoPorReal, rotuloMes, statusFaturamento, ultimosDias,
   type Anuncio, type Direcao,
 } from "@/lib/performance";
 
-const KEYS = ["perf-mes", "perf-anuncios", "perf-cobertura"];
+const KEYS = ["perf-mes", "perf-anuncios", "perf-anuncios-contexto", "perf-dimensao", "perf-briefs", "perf-cobertura"];
 const br = (s: string) => s.split("-").reverse().join("/");
 const um = (d: any) => (Array.isArray(d) ? d[0] : d) ?? {};
 
@@ -85,7 +87,7 @@ export default function Performance() {
   const trocarAtalho = (a: string) => set((n) => { if (a === "mes") n.delete("per"); else n.set("per", a); n.delete("de"); n.delete("ate"); });
   const trocarData = (k: "de" | "ate", v: string) => { if (!diaValido(v)) return; set((n) => { n.set("per", "datas"); n.set("de", k === "de" ? v : periodo.desde); n.set("ate", k === "ate" ? v : periodo.ate); }); };
   const ordenar = (c: string) => set((n) => {
-    const novaDir = coluna === c ? (dir === "desc" ? "asc" : "desc") : c === "criativo" || c === "status_meta" || c === "sugestao" ? "asc" : "desc";
+    const novaDir = coluna === c ? (dir === "desc" ? "asc" : "desc") : ["criativo", "status_meta", "sugestao", "angulo", "gancho", "motivo_top"].includes(c) ? "asc" : "desc";
     if (c === "gasto") n.delete("ordem"); else n.set("ordem", c);
     if (novaDir === "desc") n.delete("dir"); else n.set("dir", "asc");
   });
@@ -110,6 +112,17 @@ export default function Performance() {
       return (Array.isArray(data) ? data : []) as Anuncio[];
     },
   });
+  const contextoQ = useQuery({
+    queryKey: ["perf-anuncios-contexto", periodo.desde, periodo.ate],
+    placeholderData: keepPreviousData,
+    refetchOnMount: "always",
+    queryFn: async () => {
+      const { data, error } = await (supabase as any).rpc("fn_perf_anuncios_contexto", { p_desde: periodo.desde, p_ate: periodo.ate });
+      if (error) throw error;
+      return (Array.isArray(data) ? data : []) as Anuncio[];
+    },
+  });
+  const anuncios = useMemo(() => juntarContexto(anunciosQ.data ?? [], contextoQ.data), [anunciosQ.data, contextoQ.data]);
   const coberturaQ = useQuery({
     queryKey: ["perf-cobertura", 30],
     refetchOnMount: "always",
@@ -149,10 +162,13 @@ export default function Performance() {
         </div>
 
         {mesQ.isError ? (
-          <div className="rounded-lg border border-border bg-card py-10 text-center space-y-2">
-            <p className="text-sm text-muted-foreground">Não foi possível carregar os números do mês.</p>
-            <Button size="sm" variant="outline" onClick={() => mesQ.refetch()}>Tentar de novo</Button>
-          </div>
+          <>
+            <div className="rounded-lg border border-border bg-card py-10 text-center space-y-2">
+              <p className="text-sm text-muted-foreground">Não foi possível carregar os números do mês.</p>
+              <Button size="sm" variant="outline" onClick={() => mesQ.refetch()}>Tentar de novo</Button>
+            </div>
+            <ResumoSemana />
+          </>
         ) : (
           <>
             {/* Bloco 1 */}
@@ -180,6 +196,8 @@ export default function Performance() {
                 <Card titulo="Gasto por contrato" loading={carregando} valor={brl0(real.cac)} de={`teto ${brl0(cfg.cac_teto)}`} ruim={acimaDoLimite(real.cac, cfg.cac_teto)} linhas={[retornoPorReal(real.roas)]} />
               </div>
             </section>
+
+            <ResumoSemana />
 
             {/* Bloco 2 */}
             <section className="space-y-3">
@@ -226,12 +244,21 @@ export default function Performance() {
               <Switch checked={soAtivos} onCheckedChange={(v) => set((n) => { if (v) n.set("ativos", "1"); else n.delete("ativos"); })} /> Mostrar só ativos
             </label>
           </div>
-          <AnunciosTable rows={anunciosQ.data ?? []} loading={anunciosQ.isLoading} erro={anunciosQ.isError} onRetry={() => anunciosQ.refetch()}
-            soAtivos={soAtivos} coluna={coluna} dir={dir} onOrdenar={ordenar} />
+          {contextoQ.isError && (
+            <p className="text-xs text-warning">
+              Não foi possível carregar ângulo, gancho e perdas dos anúncios.{" "}
+              <button type="button" onClick={() => contextoQ.refetch()} className="font-medium underline underline-offset-4">Tentar de novo</button>
+            </p>
+          )}
+          <AnunciosTable rows={anuncios} loading={anunciosQ.isLoading} erro={anunciosQ.isError} onRetry={() => anunciosQ.refetch()}
+            soAtivos={soAtivos} coluna={coluna} dir={dir} onOrdenar={ordenar}
+            contexto={contextoQ.isError ? "erro" : contextoQ.isLoading ? "carregando" : "ok"} />
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Os leads contam pela data em que entraram, e o gasto conta pelo período escolhido. Leads dos últimos dias ainda podem agendar, comparecer e fechar, então os números mais recentes sobem com o tempo. A sugestão é só uma recomendação: nada muda no Meta sem alguém fazer pelo Gerenciador.
           </p>
         </section>
+
+        <DimensaoSection periodoPagina={periodo} hoje={hoje} config={cfg} />
 
         {/* Rodapé */}
         <footer className="border-t border-border pt-4 text-xs" data-testid="perf-atribuicao">
