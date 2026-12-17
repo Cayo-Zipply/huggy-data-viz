@@ -211,7 +211,7 @@ export default function Performance() {
                     barra={{ pct: progresso(real.gasto, cfg.verba_mes), marca }} dica={[`No ritmo atual, gasta ${brl0(ritmo.gasto_projetado)}`]} />
                 )}
                 <Card titulo="Gasto por contrato" loading={carregando} valor={brl0(real.cac)} de={`teto ${brl0(cfg.cac_teto)}`} ruim={acimaDoLimite(real.cac, cfg.cac_teto)} dica={[retornoPorReal(real.roas)]}>
-                  <p className="mt-1.5 truncate text-[11px] text-muted-foreground tabular-nums" data-testid="perf-custo-realizada">
+                  <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground tabular-nums" data-testid="perf-custo-realizada">
                     Custo por reunião realizada: <span className={acimaDoLimite(real.custo_realizada, cfg.custo_realizada_teto) ? "font-semibold text-destructive" : "text-foreground"}>{brl0(real.custo_realizada)}</span> · teto {brl0(cfg.custo_realizada_teto)}
                   </p>
                 </Card>
