@@ -8,7 +8,7 @@ import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { TagForm } from "@/components/performance/TagForm";
 import {
-  SUGESTOES, anuncioAtivo, brl0, dicaAcima500k, listaMotivos, num0, opcoesDeTags, ordenarAnuncios, pct0, porQuePerde, retornoX, statusMeta, totalAnuncios,
+  SUGESTOES, acimaDoLimite, anuncioAtivo, brl0, dicaAcima500k, listaMotivos, num0, opcoesDeTags, ordenarAnuncios, pct0, porQuePerde, retornoX, statusMeta, totalAnuncios,
   type Anuncio, type Direcao,
 } from "@/lib/performance";
 
@@ -47,11 +47,18 @@ function celula(k: string, a: Record<string, any>) {
   }
 }
 
-export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, dir, onOrdenar, contexto }: {
+function classeCusto(k: string, a: Record<string, any>, config: Record<string, any>) {
+  return cn(TD,
+    k === "custo_realizada" && acimaDoLimite(a.custo_realizada, config.custo_realizada_teto) && "text-destructive font-semibold",
+    k === "cac" && acimaDoLimite(a.cac, config.cac_teto) && "text-destructive font-semibold");
+}
+
+export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, dir, onOrdenar, contexto, config }: {
   rows: Anuncio[]; loading: boolean; erro: boolean; onRetry: () => void; soAtivos: boolean;
   coluna: string; dir: Direcao; onOrdenar: (coluna: string) => void;
   /** Estado de fn_perf_anuncios_contexto: enquanto não chega, as colunas de contexto mostram "—". */
   contexto: "ok" | "carregando" | "erro";
+  config: Record<string, any>;
 }) {
   // Marcações salvas: alimentam as opções do formulário e o aviso "sugerido pela IA".
   const tagsQ = useQuery({
@@ -103,7 +110,7 @@ export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, 
           <tr data-testid="perf-total" className="border-b border-border bg-primary/10 font-semibold text-foreground">
             <td className="px-2.5 py-2">Total · {lista.length} {lista.length === 1 ? "anúncio" : "anúncios"}</td>
             <td /><td /><td />
-            {FUNIL.map((c) => <td key={c.k} className={TD}>{celula(c.k, total)}</td>)}
+            {FUNIL.map((c) => <td key={c.k} className={classeCusto(c.k, total, config)}>{celula(c.k, total)}</td>)}
             <td /><td /><td /><td />
           </tr>
           {lista.map((a, i) => {
@@ -137,7 +144,7 @@ export function AnunciosTable({ rows, loading, erro, onRetry, soAtivos, coluna, 
                     </span>
                   )}
                 </td>
-                {FUNIL.map((c) => <td key={c.k} className={TD}>{celula(c.k, a)}</td>)}
+                {FUNIL.map((c) => <td key={c.k} className={classeCusto(c.k, a, config)}>{celula(c.k, a)}</td>)}
                 <td className={TD}>
                   {semContexto || a.acima_500k_pct == null ? "—" : dicaAcima500k(a) ? (
                     <Tooltip>

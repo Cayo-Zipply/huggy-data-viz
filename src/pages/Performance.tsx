@@ -252,7 +252,7 @@ export default function Performance() {
           )}
           <AnunciosTable rows={anuncios} loading={anunciosQ.isLoading} erro={anunciosQ.isError} onRetry={() => anunciosQ.refetch()}
             soAtivos={soAtivos} coluna={coluna} dir={dir} onOrdenar={ordenar}
-            contexto={contextoQ.isError ? "erro" : contextoQ.isLoading ? "carregando" : "ok"} />
+            contexto={contextoQ.isError ? "erro" : contextoQ.isLoading ? "carregando" : "ok"} config={cfg} />
           <p className="text-[11px] leading-relaxed text-muted-foreground">
             Os leads contam pela data em que entraram, e o gasto conta pelo período escolhido. Leads dos últimos dias ainda podem agendar, comparecer e fechar, então os números mais recentes sobem com o tempo. A sugestão é só uma recomendação: nada muda no Meta sem alguém fazer pelo Gerenciador.
           </p>
