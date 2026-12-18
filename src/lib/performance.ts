@@ -313,6 +313,7 @@ export function diaMes(v: unknown) {
 // ── Abas da página (?aba=) ───────────────────────────────────────────────────
 export const ABAS = [
   { k: "performance", l: "Performance" },
+  { k: "semanas", l: "Semana a semana" },
   { k: "resumo", l: "Resumo da semana" },
   { k: "criativo", l: "Gerar criativo" },
 ] as const;

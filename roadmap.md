@@ -1,5 +1,5 @@
 # Página Performance
-- [x] Três abas na URL (Performance, Resumo da semana, Gerar criativo): Performance só com dados, Resumo só com o texto da IA; só apresentação. Dados reais não conferidos (sem login).
+- [x] Quatro abas na URL (Performance, Semana a semana, Resumo da semana, Gerar criativo); Semana a semana só lê fn_perf_semanas. Dados reais não conferidos (sem login).
 - [x] Abas "Performance" e "Gerar criativo": foco, geração com acompanhamento, sugestões com status/observação/anúncio e resultado, histórico com filtros e limite diário. 7 testes e navegador com dados simulados passaram; função gerar-criativo e tabelas reais não conferidas (sem login).
 - [x] /performance no menu de Marketing (só admin): ritmo do mês, metas de trás para frente, parâmetros, funil por anúncio e atribuição. 8 testes e navegador com dados simulados passaram; funções reais do banco não conferidas (sem login).
 

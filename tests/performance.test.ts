@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   periodoDoMes, ultimosDias, brl0, pctDeFracao, retornoX, statusMeta, totalAnuncios, ordenarAnuncios,
   coberturaAtribuicao, campoParaConfig, configParaCampo, acimaDoLimite, abaixoDoAlvo, statusFaturamento, marcaDoMes,
-  juntarContexto, dicaAcima500k, porQuePerde, listaMotivos, leituraDimensao, opcoesDeTags, tagParaSalvar, acaoBrief, lerBrief, diaMes, dimensaoValida, abaDaPagina,
+  juntarContexto, dicaAcima500k, porQuePerde, listaMotivos, leituraDimensao, opcoesDeTags, tagParaSalvar, acaoBrief, lerBrief, diaMes, dimensaoValida, abaDaPagina, ABAS,
 } from "../src/lib/performance";
 
 describe("Performance", () => {
@@ -122,6 +122,8 @@ describe("Performance", () => {
     expect(abaDaPagina("anuncios")).toBe("performance");
     expect(abaDaPagina("mes")).toBe("performance");
     expect(abaDaPagina("resumo")).toBe("resumo");
+    expect(abaDaPagina("semanas")).toBe("semanas");
+    expect(ABAS.map((a) => a.l)).toEqual(["Performance", "Semana a semana", "Resumo da semana", "Gerar criativo"]);
     expect(abaDaPagina("criativo")).toBe("criativo");
     expect(abaDaPagina("outra")).toBe("performance");
   });
