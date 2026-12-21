@@ -41,6 +41,7 @@ import { PendenciaEmailBanner } from "@/components/pipeline/PendenciaEmailBanner
 import { useAnotacoesNaoLidas } from "@/hooks/useAnotacoesNaoLidas";
 import { usePerdaPrazo } from "@/hooks/usePerdaPrazo";
 import { venceEm2Dias, motivoSugeridoNaLista } from "@/lib/perdaPrazo";
+import { canViewOutbound, isOutboundOrigin, isOutboundReadOnly, ownerMatches } from "@/lib/outboundAccess";
 
 const SUB_TABS = [
   { key: "kanban", label: "Kanban", icon: LayoutGrid },
@@ -97,6 +98,34 @@ export function PipelinePanel() {
   const [burnOpen, setBurnOpen] = useState(false);
   const csvInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
+  const hasOutboundPermission = canViewOutbound(isAdmin, profile?.permissoes);
+  const isReadOnlyCard = (card: PipelineCard) => isOutboundReadOnly(card, currentUserName, isAdmin, profile?.permissoes);
+  const assertCardEditable = (cardId: string) => {
+    const card = cards.find(c => c.id === cardId);
+    if (!card || !isReadOnlyCard(card)) return true;
+    toast({
+      title: "Somente visualização",
+      description: "Este lead Outbound é de outro responsável. Você pode visualizar, mas não editar ou mover de etapa.",
+      variant: "destructive",
+    });
+    return false;
+  };
+  const updateCardWithAccess = (id: string, updates: Partial<PipelineCard>) => {
+    if (!assertCardEditable(id)) return Promise.resolve(false);
+    return updateCard(id, updates);
+  };
+  const moveCardWithAccess = (cardId: string, targetStage: Stage) => {
+    if (!assertCardEditable(cardId)) return Promise.resolve();
+    return moveCard(cardId, targetStage);
+  };
+  const markWonWithAccess = async (id: string, dataVenda?: string | null) => {
+    if (!assertCardEditable(id)) return;
+    await markWon(id, dataVenda);
+  };
+  const markLostWithAccess = async (id: string, category: string, reason: string) => {
+    if (!assertCardEditable(id)) return;
+    await markLost(id, category, reason);
+  };
   const { naoLidos: obsNaoLidas, marcarLida: marcarObsLida } = useAnotacoesNaoLidas();
   const [obsDestaqueId, setObsDestaqueId] = useState<string | null>(null);
 
@@ -208,10 +237,11 @@ export function PipelinePanel() {
   // Reaplica para leads existentes que ainda não foram movidos.
   useEffect(() => {
     cards.forEach((c) => {
+      if (isReadOnlyCard(c)) return;
       const inSig = c.contrato_status === "enviado" || c.contrato_status === "enviado_whatsapp";
       const alreadyPast = c.stage === "link_enviado" || c.stage === "contrato_assinado";
       if (inSig && !alreadyPast && c.lead_status === "aberto") {
-        moveCard(c.id, "link_enviado" as Stage);
+        moveCardWithAccess(c.id, "link_enviado" as Stage);
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -240,14 +270,6 @@ export function PipelinePanel() {
   const visibleCards = useMemo(() => {
     let filtered = cards;
     
-    // Helper: check if card owner matches a given name (partial/first-name match)
-    const ownerMatches = (cardOwner: string | null, target: string) => {
-      if (!cardOwner || !target) return false;
-      const o = cardOwner.toLowerCase().trim();
-      const t = target.toLowerCase().trim();
-      return o === t || o.startsWith(t + " ") || o.includes(t);
-    };
-    
     const email = profile?.email?.toLowerCase() || "";
     const isFillipe = email === "fillipe.amorim@penaquadros.com";
     // Closers com visão global (veem todos os cards de todos, inclusive No Show)
@@ -259,7 +281,12 @@ export function PipelinePanel() {
 
     if (!isAdmin && !hasGlobalView) {
       if (isSdr && !isCloser) {
-        filtered = filtered.filter((card) => ownerMatches(card.owner, currentUserName) || !card.owner || card.stage === "no_show");
+        filtered = filtered.filter((card) =>
+          ownerMatches(card.owner, currentUserName) ||
+          !card.owner ||
+          card.stage === "no_show" ||
+          (isOutboundOrigin(card.origem) && hasOutboundPermission),
+        );
       } else if (isCloser || isDual) {
         // Closers veem: seus próprios leads + leads sem dono em "Reunião Agendada"
         // (pool aberto que qualquer closer pode pegar) + todos os leads do pipe SDR
@@ -267,10 +294,15 @@ export function PipelinePanel() {
         filtered = filtered.filter((card) =>
           ownerMatches(card.owner, currentUserName) ||
           (!card.owner && card.stage === "reuniao_agendada") ||
-          card.pipe === "sdr",
+          card.pipe === "sdr" ||
+          (isOutboundOrigin(card.origem) && hasOutboundPermission),
         );
       } else {
-        filtered = filtered.filter((card) => ownerMatches(card.owner, currentUserName) || !card.owner);
+        filtered = filtered.filter((card) =>
+          ownerMatches(card.owner, currentUserName) ||
+          !card.owner ||
+          (isOutboundOrigin(card.origem) && hasOutboundPermission),
+        );
       }
     } else if (isAdmin && !showAllOwners) {
       filtered = filtered.filter((card) => ownerMatches(card.owner, activeUser));
@@ -308,7 +340,7 @@ export function PipelinePanel() {
     }
     filtered.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
     return filtered;
-  }, [cards, isAdmin, isSdr, currentUserName, showAllOwners, activeUser, filters, searchQuery, perdaPrazoMap]);
+  }, [cards, isAdmin, isSdr, currentUserName, showAllOwners, activeUser, filters, searchQuery, perdaPrazoMap, hasOutboundPermission]);
 
   const todayPending = useMemo(() => {
     const today = new Date().toISOString().split("T")[0];
@@ -371,6 +403,7 @@ export function PipelinePanel() {
   const handleDrop = (cardId: string, targetStage: string) => {
     const card = cards.find(c => c.id === cardId);
     if (!card || card.stage === targetStage) return;
+    if (!assertCardEditable(cardId)) return;
     if (targetStage === "no_show") {
       setNoShowPending({ cardId, date: undefined });
       return;
@@ -391,13 +424,13 @@ export function PipelinePanel() {
       setPendingHandoff({ cardId, targetStage: targetStage as Stage });
       return;
     }
-    moveCard(cardId, targetStage as Stage);
+    moveCardWithAccess(cardId, targetStage as Stage);
   };
 
   const confirmNoShow = () => {
     if (!noShowPending?.date) return;
-    updateCard(noShowPending.cardId, { data_no_show: noShowPending.date.toISOString() } as any);
-    moveCard(noShowPending.cardId, "no_show" as Stage);
+    updateCardWithAccess(noShowPending.cardId, { data_no_show: noShowPending.date.toISOString() } as any);
+    moveCardWithAccess(noShowPending.cardId, "no_show" as Stage);
     setNoShowPending(null);
   };
 
@@ -409,12 +442,12 @@ export function PipelinePanel() {
     const patch: Record<string, unknown> = {};
     if (valorDivida !== valorDividaAtual) patch.valor_divida = valorDivida;
     if (Object.keys(patch).length > 0) {
-      await updateCard(cardId, patch as any);
+      await updateCardWithAccess(cardId, patch as any);
     }
     // 1. Move para "Contrato Assinado" (registra histórico de etapa)
-    await moveCard(cardId, "contrato_assinado" as Stage);
+    await moveCardWithAccess(cardId, "contrato_assinado" as Stage);
     // 2. Marca como ganho com a data da venda escolhida
-    await markWon(cardId, dataVenda);
+    await markWonWithAccess(cardId, dataVenda);
     toast({ title: "Venda confirmada!", description: `Data da venda: ${new Date(`${dataVenda}T12:00:00`).toLocaleDateString("pt-BR")}` });
 
     // 3. Gera rascunhos de e-mail (jurídico + financeiro) via edge function
@@ -434,8 +467,8 @@ export function PipelinePanel() {
 
   const confirmHandoff = () => {
     if (pendingHandoff) {
-      updateCard(pendingHandoff.cardId, { owner: "SDR" });
-      moveCard(pendingHandoff.cardId, pendingHandoff.targetStage);
+      updateCardWithAccess(pendingHandoff.cardId, { owner: "SDR" });
+      moveCardWithAccess(pendingHandoff.cardId, pendingHandoff.targetStage);
     }
     setPendingHandoff(null);
   };
@@ -593,6 +626,7 @@ export function PipelinePanel() {
 
   // Loss modal interceptor
   const handleLossRequest = (cardId: string, _cat: string, _reason: string) => {
+    if (!assertCardEditable(cardId)) return;
     // Motivo sugerido pela gravação da reunião já vem selecionado; o closer pode trocar.
     const sugerido = motivoSugeridoNaLista(perdaPrazoMap.get(cardId), activeMotivos.map(m => m.nome));
     setLossPending({ cardId, motivo: sugerido ?? "", detalhe: "", sugerido });
@@ -605,7 +639,7 @@ export function PipelinePanel() {
     if (ehMotivoOutro(motivo) && !detalhe) return;
 
     // Grava o NOME do motivo (nunca códigos como preco/timing); a data da perda é preenchida pelo banco.
-    await markLost(lossPending.cardId, motivo, detalhe);
+    await markLostWithAccess(lossPending.cardId, motivo, detalhe);
 
     // Add history entry
     await addHistoryEntry({
@@ -894,7 +928,7 @@ export function PipelinePanel() {
                 duplicatesMap={duplicatesMap}
                 obsNaoLidas={obsNaoLidas}
                 perdaPrazoMap={perdaPrazoMap}
-                onUpdate={updateCard} onDrop={handleDrop} onMarkWon={markWon} onMarkLost={handleLossRequest}
+                onUpdate={updateCardWithAccess} onDrop={handleDrop} onMarkWon={markWonWithAccess} onMarkLost={handleLossRequest}
                 onCreateTask={createTask} onToggleTask={toggleTask} onCardClick={handleCardClick}
                 onDelete={deleteCard} />
             ))}
@@ -912,10 +946,10 @@ export function PipelinePanel() {
         tasks={tasks}
         open={drawerOpen}
         onOpenChange={handleDrawerOpenChange}
-        onUpdate={updateCard}
+        onUpdate={updateCardWithAccess}
         onMarkWon={async (cid) => {
           const c = cards.find(x => x.id === cid);
-          if (!c) return;
+          if (!c || !assertCardEditable(cid)) return;
           // Mesmo fluxo do drop: valida contrato anexado e abre diálogo com valor da dívida obrigatório
           const ok = await hasContractAttached(c);
           if (!ok) {

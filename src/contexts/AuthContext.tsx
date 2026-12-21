@@ -23,6 +23,7 @@ interface UserProfile {
   funcoes: ("sdr" | "closer")[];
   secondary_role: "sdr" | "closer" | null;
   user_id: string | null;
+  permissoes: string[];
 }
 
 interface AuthContextType {
