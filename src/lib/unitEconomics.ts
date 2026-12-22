@@ -93,15 +93,8 @@ export function estimativa(p: Linha | null | undefined) {
   const c = toN(p.contratos);
   return `Estimativa ao amadurecer: ${c == null ? "—" : `${num0(c)} ${c === 1 ? "contrato" : "contratos"}`} e custo por contrato de ${brl0(p.custo_contrato)}`;
 }
-export const DICA_ESTIMATIVA = "Calculada pelo ritmo das últimas 3 safras maduras no mesmo ponto do mês. Supõe que o gasto continue no ritmo atual. Não considera feriados.";
 
 // ── Foto ────────────────────────────────────────────────────────────────────
-export function dicaFoto(foto: Linha | null | undefined) {
-  if (!foto) return null;
-  return foto.reconstruida === true
-    ? "Foto reconstruída a partir das datas de venda. Realizadas e faltas podem diferir um pouco do que se via na época."
-    : `Foto de ${dataCurta(foto.corte)}: os números congelados quando a safra ficou madura.`;
-}
 /** "na foto: 62" quando existe foto e o número mostrado hoje é diferente do da foto. */
 export function naFoto(l: Linha | null | undefined, foto: Linha | null | undefined, k: "contratos" | "custo_contrato") {
   if (!foto || toN(foto[k]) == null) return null;
@@ -132,11 +125,6 @@ export function tom(k: string, l: Linha | null | undefined, p: Parametros | null
   return null;
 }
 
-export function dicaSobra(p: Parametros | null | undefined) {
-  const entre = (v: unknown) => (toN(v) == null ? "" : ` (${pct1(v)})`);
-  return `Ticket menos imposto${entre(p?.imposto)}, comissão${entre(p?.comissao)} e mídia. Ainda não desconta o custo de entrega nem a taxa de cartão.`;
-}
-
 // ── Curva de maturação ──────────────────────────────────────────────────────
 export type Curva = { safras?: string[] | null; contratos?: number | null; pontos?: { dia?: number; pct?: number | null }[] | null };
 /** Pontos do gráfico, na ordem dos dias; a porcentagem vem em fração. */
@@ -161,3 +149,59 @@ export const NOTA_FECHAMENTO = "Mesmos números da aba Performance. Use para com
 export const DICA_FALTAS = "Antes de novembro de 2026 as faltas eram pouco registradas.";
 export const SUBTITULO = "Cada safra reúne os leads que entraram no mês, não importa quando fecharam. Os números de uma safra continuam mudando até ela amadurecer.";
 export const RODAPE = "Safra = mês em que o lead entrou. Uma safra vira madura no dia 15 do mês seguinte, quando a foto é salva. Custo por contrato considera só mídia (Meta Ads), sem salários do comercial. Faturamento é o valor vendido, não o recebido. Contratos de leads que entraram direto no closer, sem card de SDR, contam pela data de criação do card do closer.";
+
+// ── Critérios (textos do banco) ─────────────────────────────────────────────
+// Os textos vêm de fn_ue_safras.criterios e são mostrados como chegam; aqui só se escolhe qual item vai onde.
+export type Criterio = { titulo?: string | null; formula?: string | null; explicacao?: string | null; meta?: string | null };
+export type Criterios = Partial<Record<"visoes" | "status" | "colunas" | "cortes", Record<string, Criterio | null | undefined> | null>> & { curva?: Criterio | null; projecao?: Criterio | null };
+
+const texto = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+/** Item com algo para mostrar; qualquer outra coisa vira null (e a tela não mostra o ícone). */
+export function criterio(v: unknown): Criterio | null {
+  if (!v || typeof v !== "object") return null;
+  const i = v as Criterio;
+  const c = { titulo: texto(i.titulo), formula: texto(i.formula), explicacao: texto(i.explicacao), meta: texto(i.meta) };
+  return c.titulo || c.formula || c.explicacao || c.meta ? c : null;
+}
+export const criterioDe = (c: Criterios | null | undefined, grupo: "visoes" | "status" | "colunas" | "cortes", chave: string | null | undefined) =>
+  chave ? criterio(c?.[grupo]?.[chave]) : null;
+/** Chave do item de cada coluna: a coluna "Faltas" lê `no_show_pct`. */
+export const chaveDoCriterio = (k: string) => (k === "faltas" ? "no_show_pct" : k);
+/** Câmera: foto normal ou reconstruída. */
+export const criterioDaFoto = (c: Criterios | null | undefined, foto: Linha | null | undefined) =>
+  foto ? criterioDe(c, "status", foto.reconstruida === true ? "foto_reconstruida" : "foto") : null;
+
+export const FRASE_MES_FECHAMENTO = "Mês da reunião ou da venda";
+/** Troca só a primeira frase da explicação; o resto fica como veio. */
+export function trocarPrimeiraFrase(i: Criterio | null, nova: string): Criterio | null {
+  if (!i) return null;
+  const e = i.explicacao ?? "";
+  const fim = /[.!?](\s+|$)/.exec(e);
+  const resto = fim ? e.slice(fim.index + fim[0].length) : "";
+  return { ...i, explicacao: resto ? `${nova}. ${resto}` : `${nova}.` };
+}
+/** "Fator desta safra: 53%"; aceita fração (0.53) ou porcentagem (53). */
+export function fatorDaSafra(p: Linha | null | undefined) {
+  const x = toN(p?.fator_maturacao);
+  return x == null ? null : `Fator desta safra: ${pct1(x > 1 ? x / 100 : x)}`;
+}
+/** Bolinhas da meta: as cores que o texto da meta cita. */
+export function coresDaMeta(meta: string | null | undefined): ("bom" | "ruim")[] {
+  const t = (meta ?? "").toLowerCase();
+  return [/verde/.test(t) ? "bom" : null, /vermelh/.test(t) ? "ruim" : null].filter(Boolean) as ("bom" | "ruim")[];
+}
+
+const ORDEM: [string, string[]][] = [
+  ["visoes", ["safra", "fechamento"]],
+  ["status", ["aberta", "amadurecendo", "madura", "foto", "foto_reconstruida"]],
+  ["colunas", ["safra", "gasto", "leads", "custo_lead", "agenda_pct", "no_show_pct", "realizadas", "custo_realizada", "fechamento_pct", "contratos", "custo_contrato", "ticket", "retorno", "sobra_contrato"]],
+  ["cortes", ["vendedor", "canal", "faixa"]],
+];
+/** Todos os critérios, na ordem do painel: visões, status, colunas, cortes, curva, projeção. */
+export function listaCriterios(c: Criterios | null | undefined) {
+  const itens: { id: string; item: Criterio }[] = [];
+  const por = (id: string, v: unknown) => { const item = criterio(v); if (item) itens.push({ id, item }); };
+  for (const [grupo, chaves] of ORDEM) for (const k of chaves) por(`${grupo}.${k}`, (c as any)?.[grupo]?.[k]);
+  por("curva", c?.curva); por("projecao", c?.projecao);
+  return itens;
+}

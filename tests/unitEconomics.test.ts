@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-  baseCurva, celula, colunasDoCorte, corteDaUrl, dataCurta, dicaFoto, dicaSobra, estimativa, fraseCurva, naFoto, pct1, retorno1, safraAtual,
+  chaveDoCriterio, coresDaMeta, criterio, criterioDaFoto, criterioDe, fatorDaSafra, listaCriterios, trocarPrimeiraFrase,
+  baseCurva, celula, colunasDoCorte, corteDaUrl, dataCurta, estimativa, fraseCurva, naFoto, pct1, retorno1, safraAtual,
   safraCurta, safraDosCortes, semSdr, situacao, tituloSafraAtual, tom, visaoDaUrl,
 } from "../src/lib/unitEconomics";
 
@@ -41,8 +42,6 @@ describe("Unit economics", () => {
     expect(naFoto(hoje, foto, "custo_contrato")).toBe("na foto: R$ 577");
     expect(naFoto({ contratos: 62 }, foto, "contratos")).toBeNull();
     expect(naFoto(hoje, null, "contratos")).toBeNull();
-    expect(dicaFoto(foto)).toBe("Foto de 15/10: os números congelados quando a safra ficou madura.");
-    expect(dicaFoto({ ...foto, reconstruida: true })).toContain("Foto reconstruída");
   });
   test("cor: custo por contrato pelo teto, fechamento pelo alvo, faltas pelo alvo; o resto neutro", () => {
     expect(tom("custo_contrato", { custo_contrato: 1023 }, P)).toBe("ruim");
@@ -78,9 +77,56 @@ describe("Unit economics", () => {
     expect(v).not.toContain("% que agenda");
     expect(colunasDoCorte("canal")).toHaveLength(13);
   });
-  test("avisos: contratos sem SDR e texto da sobra com os parâmetros", () => {
+  test("aviso de contratos sem SDR", () => {
     expect(semSdr({ contratos_sem_sdr: 2 })).toBe("2 contratos sem card de SDR ligado");
     expect(semSdr({ contratos_sem_sdr: 0 })).toBeNull();
-    expect(dicaSobra(P)).toBe("Ticket menos imposto (11,5%), comissão (5%) e mídia. Ainda não desconta o custo de entrega nem a taxa de cartão.");
+  });
+});
+
+describe("Unit economics: critérios do banco", () => {
+  const item = (titulo: string) => ({ titulo, explicacao: `Texto de ${titulo}.` });
+  const C = {
+    visoes: { safra: item("Por safra"), fechamento: item("Por mês de fechamento") },
+    status: { aberta: item("Aberta"), madura: item("Madura"), foto: item("Foto"), foto_reconstruida: item("Foto reconstruída") },
+    colunas: { safra: { titulo: "Safra", explicacao: "Mês em que o lead entrou. Vale R$ 1.000 em 28/09. Fim." }, no_show_pct: { titulo: "Faltas", formula: "A ÷ (B + C)", explicacao: "x", meta: "Vermelho acima de 25%" }, custo_contrato: { titulo: "Custo", meta: "Verde até R$ 900, vermelho acima" } },
+    cortes: { canal: item("Canal") },
+    curva: item("Curva"), projecao: item("Projeção"),
+  };
+  test("só mostra item com texto; a coluna Faltas lê no_show_pct", () => {
+    expect(criterio(null)).toBeNull();
+    expect(criterio({ titulo: " ", explicacao: "" })).toBeNull();
+    expect(criterioDe(C, "status", "amadurecendo")).toBeNull();
+    expect(criterioDe(undefined, "colunas", "gasto")).toBeNull();
+    expect(criterioDe(C, "colunas", chaveDoCriterio("faltas"))?.formula).toBe("A ÷ (B + C)");
+    expect(chaveDoCriterio("ticket")).toBe("ticket");
+  });
+  test("câmera usa o texto de foto reconstruída quando a foto é reconstruída", () => {
+    expect(criterioDaFoto(C, { contratos: 62 })?.titulo).toBe("Foto");
+    expect(criterioDaFoto(C, { reconstruida: true })?.titulo).toBe("Foto reconstruída");
+    expect(criterioDaFoto(C, null)).toBeNull();
+  });
+  test("por mês de fechamento troca só a primeira frase da Safra", () => {
+    const t = trocarPrimeiraFrase(criterioDe(C, "colunas", "safra"), "Mês da reunião ou da venda");
+    expect(t?.explicacao).toBe("Mês da reunião ou da venda. Vale R$ 1.000 em 28/09. Fim.");
+    expect(t?.titulo).toBe("Safra");
+    expect(trocarPrimeiraFrase({ explicacao: "Uma frase só." }, "Nova")?.explicacao).toBe("Nova.");
+    expect(trocarPrimeiraFrase(null, "Nova")).toBeNull();
+  });
+  test("fator da safra em porcentagem, vindo como fração ou como número", () => {
+    expect(fatorDaSafra({ fator_maturacao: 0.53 })).toBe("Fator desta safra: 53%");
+    expect(fatorDaSafra({ fator_maturacao: 53 })).toBe("Fator desta safra: 53%");
+    expect(fatorDaSafra({})).toBeNull();
+  });
+  test("bolinhas da meta seguem as cores citadas no texto", () => {
+    expect(coresDaMeta("Verde até R$ 900, vermelho acima")).toEqual(["bom", "ruim"]);
+    expect(coresDaMeta("Vermelho acima de 25%")).toEqual(["ruim"]);
+    expect(coresDaMeta("Alvo de 30%")).toEqual([]);
+  });
+  test("painel lista tudo na ordem: visões, status, colunas, cortes, curva, projeção", () => {
+    expect(listaCriterios(C).map((x) => x.id)).toEqual([
+      "visoes.safra", "visoes.fechamento", "status.aberta", "status.madura", "status.foto", "status.foto_reconstruida",
+      "colunas.safra", "colunas.no_show_pct", "colunas.custo_contrato", "cortes.canal", "curva", "projecao",
+    ]);
+    expect(listaCriterios(null)).toEqual([]);
   });
 });
