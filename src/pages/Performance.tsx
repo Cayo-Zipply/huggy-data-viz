@@ -13,6 +13,7 @@ import { AnunciosTable } from "@/components/performance/AnunciosTable";
 import { ParametrosSheet } from "@/components/performance/ParametrosSheet";
 import { DimensaoSection } from "@/components/performance/DimensaoSection";
 import { SemanaASemana } from "@/components/performance/SemanaASemana";
+import { UnitEconomics } from "@/components/performance/UnitEconomics";
 import { ResumoSemana } from "@/components/performance/ResumoSemana";
 import { GerarCriativo } from "@/components/performance/GerarCriativo";
 import {
@@ -21,7 +22,7 @@ import {
   type Anuncio, type Direcao,
 } from "@/lib/performance";
 
-const KEYS = ["perf-mes", "perf-anuncios", "perf-anuncios-contexto", "perf-dimensao", "perf-briefs", "perf-cobertura", "perf-semanas"];
+const KEYS = ["perf-mes", "perf-anuncios", "perf-anuncios-contexto", "perf-dimensao", "perf-briefs", "perf-cobertura", "perf-semanas", "perf-ue"];
 const br = (s: string) => s.split("-").reverse().join("/");
 const um = (d: any) => (Array.isArray(d) ? d[0] : d) ?? {};
 
@@ -298,6 +299,7 @@ export default function Performance() {
         )}
 
         {aba === "semanas" && <SemanaASemana />}
+        {aba === "unit" && <UnitEconomics />}
         {aba === "resumo" && <ResumoSemana />}
         {aba === "criativo" && <GerarCriativo config={cfg} />}
       </div>

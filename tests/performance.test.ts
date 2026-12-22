@@ -123,7 +123,8 @@ describe("Performance", () => {
     expect(abaDaPagina("mes")).toBe("performance");
     expect(abaDaPagina("resumo")).toBe("resumo");
     expect(abaDaPagina("semanas")).toBe("semanas");
-    expect(ABAS.map((a) => a.l)).toEqual(["Performance", "Semana a semana", "Resumo da semana", "Gerar criativo"]);
+    expect(abaDaPagina("unit")).toBe("unit");
+    expect(ABAS.map((a) => a.l)).toEqual(["Performance", "Semana a semana", "Unit economics", "Resumo da semana", "Gerar criativo"]);
     expect(abaDaPagina("criativo")).toBe("criativo");
     expect(abaDaPagina("outra")).toBe("performance");
   });
